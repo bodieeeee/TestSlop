@@ -10,6 +10,7 @@
     "Added 5+ ores per Space World (Luna Veil, Crimson Belt, Nebula X) plus rare carry-over ores in the Ore Index.",
     "Fixed Ore Index discovery and live sell price popups immediately as you collect an ore.",
     "Moved Graphics settings into the Menu modal with Low, Balanced, and High presets, Resolution Scale (DPR), and effect toggles.",
-    "Upgraded tabs and cards with hover and active animations, and optimized canvas and DOM performance."
+    "Upgraded tabs and cards with hover and active animations, and optimized canvas and DOM performance.",
+    "This is a 'test' update with some new features."
   ]
 }
