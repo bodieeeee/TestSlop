@@ -172,7 +172,7 @@
       ores: [
         { id: 'chronite', name: 'Chronite', color: '#38bdf8', glow: '#e0f2fe', value: 12500, icon: '⏳', minDepth: 0, chance: 0.16 },
         { id: 'entropium', name: 'Entropium', color: '#e879f9', glow: '#fae8ff', value: 18000, icon: '🧬', minDepth: 12, chance: 0.13 },
-        { id: 'void_prism', name: 'Void Prism', color: '#2dd4bf', glow: '#ccfbf1', value: 25000, icon: ' prisms' ? '🔺' : '🔺', minDepth: 24, chance: 0.11 },
+        { id: 'void_prism', name: 'Void Prism', color: '#2dd4bf', glow: '#ccfbf1', value: 25000,icon: '🔺', minDepth: 24, chance: 0.11 },
         { id: 'aether_prime', name: 'Prime Aether', color: '#22d3ee', glow: '#a5f3fc', value: 34000, icon: '💠', minDepth: 36, chance: 0.09 },
         { id: 'omega_shard', name: 'Omega Core', color: '#fde047', glow: '#ffffff', value: 52000, icon: '👑', minDepth: 50, chance: 0.07 },
         { id: 'starlight_core', name: 'Apex Starlight', color: '#fb923c', glow: '#fef9c3', value: 22000, icon: '☀️', minDepth: 18, chance: 0.08 }
