@@ -1,18 +1,15 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.5",
   "url": "https://raw.githubusercontent.com/bodieeeee/TestSlop/main/subterranean-drill.html",
   "notes": [
-    "Added a Graphics tab with Low, Balanced, and High presets, Resolution Scale (DPR), and toggles for Ore Glow, Space Backdrop, Floating Popups, Screen Shake, and Headlamp Darkness.",
-    "Optimized performance by caching space backdrops, removing per-ore shadowBlur passes, capping particle/popup/shockwave arrays, and only rendering the active drawer tab.",
+    "Bumped version to 1.1.5 with all v1.1 updates included and synced.",
+    "Added Rebirth every 5 Prestiges: resets back to scratch for a money multiplier, Rebirth Essence, and balanced upgrade cost scaling.",
+    "Expanded into 4 specialized Skill Trees (Excavation, Combat & Swarm, Economy & Relics, Drones & Rebirth) with 44 total nodes.",
     "Added Swarm Mobs that spawn and attack underground after Prestiging, scaling with Prestige and World tier.",
     "Prestiging now automatically warps you into the newly unlocked world, generates a fresh seed, and resets Drone upgrade levels.",
-    "Increased overall difficulty and expanded progression with higher upgrade caps, 10 Digger Tiers (Mk.I to Mk.X), and a 37-node Radial Skill Tree.",
-    "Added AoE upgrades (Wide Bore Head and Seismic Pulse) alongside expanded excavation, combat, economy, and automation skills.",
-    "Added 3 Space Worlds (Luna Veil, Crimson Belt, and Nebula X) with animated starfields, nebulae, celestial bodies, and unique ores.",
-    "Added an Ore Index tab where undiscovered ores appear blacked out with '?' and discovered ores show sell values and mined totals.",
-    "Reworked bosses with upgrade-scaled HP, seeded RNG map generation, and rare random boss spawns.",
-    "Rebalanced Relics with active equip slots, unequip buttons, and much rarer drop rates.",
-    "Rebuilt the Menu with live UI style presets (Industrial HUD, Collapsible Drawer, Minimalist), quick rig actions, and telemetry.",
-    "Added a startup loading screen featuring 'Slopped by Bodie' and an in-game Patch Notes modal."
+    "Added 5+ ores per Space World (Luna Veil, Crimson Belt, Nebula X) plus rare carry-over ores in the Ore Index.",
+    "Fixed Ore Index discovery and live sell price popups immediately as you collect an ore.",
+    "Moved Graphics settings into the Menu modal with Low, Balanced, and High presets, Resolution Scale (DPR), and effect toggles.",
+    "Upgraded tabs and cards with hover and active animations, and optimized canvas and DOM performance."
   ]
 }
