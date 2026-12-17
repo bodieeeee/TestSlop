@@ -1,12 +1,11 @@
 (function () {
-  const GAME_VERSION = '1.3.0';
+  const GAME_VERSION = '1.4.1';
   const REMOTE_VERSION_URL = 'https://raw.githubusercontent.com/bodieeeee/TestSlop/main/version.json';
   const DEFAULT_PATCH_NOTES = [
-    'Added Dodge / Dash (default: Shift) with brief invulnerability frames and a HUD cooldown button.',
-    'Boss slams now lock their target zone during telegraphing so you can dodge out of the ring, plus bosses briefly stagger after slamming.',
-    'Bosses now scale gradually as you dig deeper (+3.5% HP and +2.5% DMG per 10m) while staying fair and dodgeable.',
-    'Added a 60-second top-of-screen Swarm Grace Timer on prestige, surface recall, and world warp, with swarm stats scaled to your actual rig.',
-    'Added a custom Keybinds Menu inside Rig & Game Menu plus a Sell Ores hotkey (default: Q).'
+    'Made active cargo clearly visible with icon + count pills and a Cargo bar in the header.',
+    'Faster, smoother UI navigation: removed heavy per-frame DOM rebuilds and backdrop blur lag.',
+    'Market & top ticker now only show ores you have actually discovered in your Index (undiscovered ores stay ???).',
+    'Price alerts now play an alert chime and pulse the Market tab without popping a big screen banner, plus added a Ticker Preview inside the Market tab.'
   ];
 
   const TILE_SIZE = 44;
@@ -35,6 +34,7 @@
     laser: 'KeyE',
     dash: 'ShiftLeft',
     sell: 'KeyQ',
+    stash: 'KeyB',
     surface: 'KeyR'
   };
 
@@ -43,8 +43,17 @@
     laser: 'Plasma Laser',
     dash: 'Dodge / Dash',
     sell: 'Sell Ores',
+    stash: 'Stash to Vault',
     surface: 'Return to Surface'
   };
+
+  const MARKET_EVENTS = [
+    { label: '⚡ Solar Flare Shortage', oreId: 'titanium', multDelta: 0.45, text: 'Titanium +45%' },
+    { label: '🌊 Deep Trench Boom', oreId: 'gold', multDelta: 0.40, text: 'Gold +40%' },
+    { label: '🧊 Cryo Vein Rush', oreId: 'lunar_quartz', multDelta: 0.42, text: 'Lunar Quartz +42%' },
+    { label: '🏭 Smelter Overdrive', oreId: 'copper', multDelta: 0.35, text: 'Copper +35%' },
+    { label: '📉 Core Supply Glut', oreId: 'coal', multDelta: -0.30, text: 'Coal -30%' }
+  ];
 
   function formatKeyCode(code) {
     if (!code) return '—';
@@ -110,15 +119,57 @@
     playBossDie() { [180, 240, 320, 480, 640, 960].forEach((f, i) => setTimeout(() => this.playTone(f, 'sawtooth', 0.25, 0.065, f * 0.8), i * 65)); }
     playChest() { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.14, 0.06), i * 55)); }
     playSell() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.11, 0.05), i * 45)); }
+    playAlert() {
+      this.playTone(880, 'triangle', 0.11, 0.055, 1175);
+      setTimeout(() => this.playTone(1175, 'triangle', 0.14, 0.06, 1568), 95);
+    }
     playUpgrade() { this.playTone(440, 'triangle', 0.08, 0.055); setTimeout(() => this.playTone(660, 'triangle', 0.12, 0.065), 55); }
     playPrestige() { [220, 330, 440, 660, 880, 1100].forEach((f, i) => setTimeout(() => this.playTone(f, 'sawtooth', 0.24, 0.055, f * 1.1), i * 65)); }
     playRebirth() { [196, 293, 392, 587, 784, 1046, 1568].forEach((f, i) => setTimeout(() => this.playTone(f, 'sawtooth', 0.3, 0.065, f * 1.15), i * 70)); }
     playBlocked() { this.playTone(110, 'square', 0.06, 0.03, 75); }
   }
 
+  function getAllUniqueOres() {
+    const map = new Map();
+    WORLDS.forEach((w) => {
+      w.ores.forEach((o) => {
+        if (!map.has(o.id)) map.set(o.id, { ...o, worldId: w.id });
+      });
+    });
+    return Array.from(map.values());
+  }
+
+  const ALL_ORE_DEFS = getAllUniqueOres();
+
+  function createMarketState() {
+    const prices = {};
+    const history = {};
+    const alerts = {};
+    ALL_ORE_DEFS.forEach((o) => {
+      prices[o.id] = 1.0;
+      history[o.id] = Array.from({ length: 24 }, (_, idx) => {
+        const wave = Math.sin(idx * 0.45 + o.id.length) * 0.08;
+        return Number((1 + wave).toFixed(2));
+      });
+      alerts[o.id] = 1.35;
+    });
+    return {
+      tickTimer: 10.0,
+      prices,
+      history,
+      alerts,
+      autoLimitSell: false,
+      autoSellOnSurface: true,
+      event: null,
+      eventTimer: 0,
+      alertTriggered: false,
+      alertOreName: ''
+    };
+  }
+
   function createInitialState() {
     const levels = {};
-    UPGRADE_DEFS.forEach((u) => { levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse') ? 0 : 1; });
+    UPGRADE_DEFS.forEach((u) => { levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse' || u.id === 'vaultCap') ? 0 : 1; });
     const droneLevels = {};
     DRONE_UPGRADE_DEFS.forEach((u) => {
       droneLevels[u.id] = (u.id === 'droneCount' || u.id === 'conveyorLvl' || u.id === 'droneAoE') ? 0 : 1;
@@ -135,8 +186,11 @@
       worldId: WORLDS[0].id,
       mapSeed: Math.floor(Math.random() * 999999) + 1,
       uiMode: 'industrial',
+      activeTab: 'play',
+      buyAmount: '1',
       graphics: { ...GRAPHICS_PRESETS.balanced },
       keybinds: { ...DEFAULT_KEYBINDS },
+      market: createMarketState(),
       maxDepthByWorld,
       discoveredOres: {},
       skillLevels: { ex_core: 1, dm_core: 1, ec_core: 1, au_core: 1 },
@@ -146,6 +200,7 @@
       droneLevels,
       conveyorEnabled: true,
       cargo: {},
+      vault: {},
       stats: { oresMined: 0, mobsKilled: 0, bossesKilled: 0, bestDepthEver: 0, bestCombo: 1 },
       claimedQuests: {},
       player: {
@@ -179,6 +234,7 @@
   }
 
   let state = createInitialState();
+  let selectedMarketOreId = ALL_ORE_DEFS[0]?.id || 'coal';
   const tiles = new Map();
   const exploredTiles = new Set();
   const bosses = [];
@@ -200,8 +256,9 @@
   let mobSpawnTimer = 4.0;
   let swarmGraceTimer = 60.0;
   let hazardTickTimer = 1.0;
-  let minimapZoom = 3; // px per tile
-  let drawerDirty = true;
+  let minimapZoom = 3;
+  let hudDirty = true;
+  let lastTickerSec = -1;
   const keysDown = new Set();
   const touchDirs = { up: false, down: false, left: false, right: false };
   let hoverTile = null;
@@ -229,9 +286,163 @@
     getRebirthMoneyMult, getRebirthCostFactor, canRebirth, getRebirthEssenceGain,
     getUpgradeCost, getStatValue, getDroneStat, getBotScale, getMaxHullHp,
     getHeadlampRadius, getPrestigeMult, getBossHpScale, getDrillDamage,
-    getDroneDamage, getCargoUsed, getCargoCapacity, getMaxComboCap,
-    getValueMult, getItemInfo, getTotalCargoValue, getPrestigeGain
+    getDroneDamage, getCargoUsed, getCargoCapacity, getVaultUsed, getVaultCapacity,
+    getMaxComboCap, getValueMult, getItemInfo, getTotalCargoValue, getPrestigeGain
   } = prog;
+
+  function isOreDiscovered(oreId) {
+    return Object.entries(state.discoveredOres || {}).some(([k, cnt]) => cnt > 0 && k.endsWith(`:${oreId}`));
+  }
+
+  function getDiscoveredOres() {
+    return ALL_ORE_DEFS.filter((o) => isOreDiscovered(o.id));
+  }
+
+  function getOreMarketMult(oreId) {
+    const m = state.market || createMarketState();
+    let mult = m.prices[oreId] ?? 1.0;
+    if (m.event && m.event.oreId === oreId) mult += m.event.multDelta;
+    return Math.max(0.35, Number(mult.toFixed(2)));
+  }
+
+  function getOreUnitPrice(oreId, baseVal) {
+    return Math.max(1, Math.round(baseVal * getValueMult() * getOreMarketMult(oreId)));
+  }
+
+  function getVaultTotalValue() {
+    const vault = state.vault || {};
+    let sum = 0;
+    for (const [key, cnt] of Object.entries(vault)) {
+      if (!cnt || cnt <= 0) continue;
+      const [, kind, id] = key.split(':');
+      const info = getItemInfo(key);
+      const mMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
+      sum += Math.round(info.baseVal * cnt * getValueMult() * mMult);
+    }
+    return sum;
+  }
+
+  function tickMarket() {
+    const m = state.market || (state.market = createMarketState());
+    m.tickTimer = 10.0;
+
+    if (m.eventTimer > 0) {
+      m.eventTimer = Math.max(0, m.eventTimer - 10);
+      if (m.eventTimer <= 0) m.event = null;
+    } else if (Math.random() < 0.24) {
+      const ev = MARKET_EVENTS[Math.floor(Math.random() * MARKET_EVENTS.length)];
+      if (isOreDiscovered(ev.oreId)) {
+        m.event = ev;
+        m.eventTimer = 30.0;
+      }
+    }
+
+    let newlyAlerted = false;
+    ALL_ORE_DEFS.forEach((o) => {
+      const cur = m.prices[o.id] ?? 1.0;
+      const pull = (1.05 - cur) * 0.22;
+      const swing = (Math.random() - 0.48) * 0.28 + pull;
+      const next = Math.max(0.50, Math.min(2.10, Number((cur + swing).toFixed(2))));
+      m.prices[o.id] = next;
+      const hist = m.history[o.id] || [1.0];
+      hist.push(next);
+      if (hist.length > 24) hist.shift();
+      m.history[o.id] = hist;
+
+      if (!isOreDiscovered(o.id)) return;
+      const target = m.alerts[o.id] ?? 1.35;
+      const heldKey = Object.keys(state.vault || {}).find((k) => k.endsWith(`:ore:${o.id}`));
+      const held = heldKey ? (state.vault[heldKey] || 0) : 0;
+      if (next >= target && held > 0) {
+        if (m.autoLimitSell) {
+          sellVaultOreById(o.id, held);
+        } else {
+          newlyAlerted = true;
+          m.alertOreName = `${o.icon} ${o.name} (${next.toFixed(2)}x)`;
+        }
+      }
+    });
+
+    if (newlyAlerted) {
+      m.alertTriggered = true;
+      sound.playAlert();
+    } else if (!m.autoLimitSell) {
+      m.alertTriggered = false;
+    }
+
+    hudDirty = true;
+    if (state.activeTab === 'market') renderMarketTab();
+  }
+
+  function stashCargoToVault(silentToast = false) {
+    const cap = getVaultCapacity();
+    let used = getVaultUsed();
+    let moved = 0;
+    for (const [key, cnt] of Object.entries(state.cargo)) {
+      if (!cnt || cnt <= 0) continue;
+      const space = cap - used;
+      if (space <= 0) break;
+      const take = Math.min(cnt, space);
+      state.vault[key] = (state.vault[key] || 0) + take;
+      state.cargo[key] -= take;
+      if (state.cargo[key] <= 0) delete state.cargo[key];
+      used += take;
+      moved += take;
+    }
+    if (moved > 0) {
+      sound.playUpgrade();
+      addPopup(state.player.x, state.player.y - 20, `STASHED +${moved}`, '#818cf8', 12);
+      if (!silentToast) showToast(`🏦 Stashed ${moved} item(s) to Vault (${used}/${cap}).`);
+      hudDirty = true;
+    } else if (!silentToast) {
+      showToast('Vault full or cargo empty!');
+    }
+  }
+
+  function sellVaultOreById(oreId, amount) {
+    const vault = state.vault || {};
+    let soldQty = 0;
+    let earned = 0;
+    for (const [key, cnt] of Object.entries(vault)) {
+      if (!cnt || cnt <= 0) continue;
+      const [, kind, id] = key.split(':');
+      if (kind !== 'ore' || id !== oreId) continue;
+      const take = Math.min(cnt, amount - soldQty);
+      if (take <= 0) break;
+      const info = getItemInfo(key);
+      const unit = getOreUnitPrice(id, info.baseVal);
+      earned += unit * take;
+      soldQty += take;
+      vault[key] -= take;
+      if (vault[key] <= 0) delete vault[key];
+    }
+    if (soldQty > 0 && earned > 0) {
+      state.cash += earned;
+      sound.playSell();
+      hudDirty = true;
+    }
+  }
+
+  function sellAllVault(silentToast = false) {
+    const vault = state.vault || {};
+    let total = 0;
+    let count = 0;
+    for (const [key, cnt] of Object.entries(vault)) {
+      if (!cnt || cnt <= 0) continue;
+      const [, kind, id] = key.split(':');
+      const info = getItemInfo(key);
+      const mMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
+      total += Math.round(info.baseVal * cnt * getValueMult() * mMult);
+      count += cnt;
+      delete vault[key];
+    }
+    if (total > 0) {
+      state.cash += total;
+      sound.playSell();
+      if (!silentToast) showToast(`💰 Sold ${count} vault item(s) for +$${total.toLocaleString()}!`);
+      hudDirty = true;
+    }
+  }
 
   function currentDepthM() {
     return Math.max(0, Math.floor(state.player.y / TILE_SIZE) - SURFACE_ROW);
@@ -239,11 +450,8 @@
 
   function applyUiMode(mode) {
     state.uiMode = mode || 'industrial';
-    document.body.classList.remove('ui-industrial', 'ui-drawer-mode', 'ui-minimal');
-    const drawer = document.getElementById('sideDrawer');
-    drawer.classList.remove('drawer-hidden', 'force-open');
-    if (state.uiMode === 'drawer') document.body.classList.add('ui-drawer-mode');
-    else if (state.uiMode === 'minimal') document.body.classList.add('ui-minimal');
+    document.body.classList.remove('ui-industrial', 'ui-minimal');
+    if (state.uiMode === 'minimal') document.body.classList.add('ui-minimal');
     else document.body.classList.add('ui-industrial');
     document.querySelectorAll('.ui-style-btn').forEach((b) => {
       const active = b.getAttribute('data-ui') === state.uiMode;
@@ -253,12 +461,37 @@
     resizeCanvas();
   }
 
-  function toggleDrawerPanel() {
-    const drawer = document.getElementById('sideDrawer');
-    if (state.uiMode === 'drawer') drawer.classList.toggle('force-open');
-    else drawer.classList.toggle('drawer-hidden');
-    resizeCanvas();
-    drawerDirty = true;
+  function switchTab(tab) {
+    state.activeTab = tab || 'play';
+    document.querySelectorAll('.nav-tab[data-tab]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-tab') === state.activeTab);
+    });
+    const overlay = document.getElementById('pageOverlay');
+    const buyBar = document.getElementById('buyAmountBar');
+    if (state.activeTab === 'play') {
+      overlay.classList.add('hidden');
+      resizeCanvas();
+      return;
+    }
+    overlay.classList.remove('hidden');
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+    const panel = document.getElementById(`tab-${state.activeTab}`);
+    if (panel) panel.classList.remove('hidden');
+
+    const titles = {
+      upgrades: '⚡ RIG UPGRADES',
+      market: '📈 ORE STOCK EXCHANGE & VAULT',
+      drones: '🤖 MINING BOTS & CONVEYOR',
+      relics: '🏺 ANCIENT RELICS',
+      index: '📖 25-WORLD ORE INDEX',
+      quests: '🎯 RIG QUESTS',
+      worlds: '🌌 25 WORLDS & ERAS',
+      prestige: '♻️ PRESTIGE & REBIRTH',
+      save: '💾 SAVE & BACKUP'
+    };
+    document.getElementById('pageTitle').textContent = titles[state.activeTab] || state.activeTab.toUpperCase();
+    buyBar.classList.toggle('hidden', !(state.activeTab === 'upgrades' || state.activeTab === 'drones'));
+    refreshSummaryAndActiveTab();
   }
 
   function mulberry32(a) {
@@ -463,7 +696,7 @@
     if (shockwaves.length >= 16) shockwaves.shift();
     shockwaves.push(sw);
   }
-  function showToast(msg, dur = 2600) {
+  function showToast(msg, dur = 2400) {
     const b = document.getElementById('toastBanner');
     if (!b) return;
     document.getElementById('toastText').textContent = msg;
@@ -493,7 +726,7 @@
     sound.playChest();
     addPopup(x, y - 22, `RELIC: ${pick.name}!`, '#fde047', 13);
     showToast(`Found RARE Relic: ${pick.icon} ${pick.name}!`, 3800);
-    drawerDirty = true;
+    hudDirty = true;
     return true;
   }
 
@@ -513,7 +746,7 @@
     } else if (roll < 0.65) { state.buffs.overdrive = 15; showToast('⚡ OVERDRIVE! Faster Drill for 15s!'); }
     else if (roll < 0.82) { state.buffs.infLaser = 12; showToast('💥 INFINITE LASER for 12s!'); }
     else { state.buffs.goldRush = 15; showToast('💰 GOLD RUSH! 2.5x Ore Value for 15s!'); }
-    drawerDirty = true;
+    hudDirty = true;
   }
 
   function damageMob(m, dmg, isDrone = false) {
@@ -531,7 +764,7 @@
       spawnParticles(m.x, m.y, m.color, 10, 120);
       addPopup(m.x, m.y - 10, `+$${cashR.toLocaleString()}`, '#4ade80', 10);
       sound.playTileBreak(false, 1, false);
-      drawerDirty = true;
+      hudDirty = true;
       return true;
     }
     return false;
@@ -571,7 +804,7 @@
       showToast(`👑 ${b.name} destroyed! +$${cashReward.toLocaleString()} · +${shardReward}✦`, 4000);
       if (hasRelic('vampiric_drill')) state.player.hp = Math.min(getMaxHullHp(), state.player.hp + Math.round(getMaxHullHp() * 0.18));
       if (Math.random() < 0.18 + skLvl('ec_relic') * 0.08) dropRandomRelic(b.x, b.y);
-      drawerDirty = true;
+      hudDirty = true;
       return true;
     }
     return false;
@@ -585,8 +818,8 @@
       const ok = `${state.worldId}:${tile.ore.id}`;
       const isNew = !state.discoveredOres[ok];
       state.discoveredOres[ok] = (state.discoveredOres[ok] || 0) + qty;
-      drawerDirty = true;
-      if (!document.getElementById('tab-index')?.classList.contains('hidden')) renderIndexTab();
+      hudDirty = true;
+      if (state.activeTab === 'index') renderIndexTab();
       if (isNew) showToast(`📖 Discovered ${tile.ore.icon} ${tile.ore.name} ($${tile.ore.value} base)!`);
       if (skLvl('ex_vein') > 0 && Math.random() < skLvl('ex_vein') * 0.14) qty = 2;
     }
@@ -595,7 +828,7 @@
     }
     if (getCargoUsed() < getCargoCapacity()) {
       state.cargo[key] = (state.cargo[key] || 0) + qty;
-      drawerDirty = true;
+      hudDirty = true;
       return 'stored';
     }
     return 'full';
@@ -635,7 +868,7 @@
       const res = collectTile(tile);
       if (hadOre) {
         bumpCombo();
-        const unitPrice = Math.round(oreObj.value * getValueMult());
+        const unitPrice = getOreUnitPrice(oreObj.id, oreObj.value);
         if (res === 'stored' && !opts.silent) addPopup(cx, cy - 8, `+1 ${oreObj.name} ($${unitPrice.toLocaleString()})`, rewardColor, 11);
         else if (res === 'full' && !opts.silent) addPopup(cx, cy - 8, 'FULL!', '#fb7185', 11);
         if (skLvl('ex_chain') > 0 && !opts.isAoE && Math.random() < skLvl('ex_chain') * 0.12) {
@@ -739,7 +972,7 @@
     hitStopTimer = 0.04;
     addShockwave({ x: state.player.x, y: state.player.y, r: 12, maxR: radPx, life: 0.42, maxLife: 0.42, color: '#38bdf8' });
     addPopup(state.player.x, state.player.y - 26, `BLAST! (${hits})`, '#38bdf8', 13);
-    drawerDirty = true;
+    hudDirty = true;
   }
 
   function triggerLaser() {
@@ -770,7 +1003,7 @@
     laserBeams.push({ x1: p.x, y1: p.y, x2: p.x + dx * len * TILE_SIZE, y2: p.y + dy * len * TILE_SIZE, color: '#f472b6', life: 0.25, maxLife: 0.25, width: 7 + skLvl('dm_laser') * 3 });
     sound.playLaser();
     camera.shake = Math.max(camera.shake, 7);
-    drawerDirty = true;
+    hudDirty = true;
   }
 
   function triggerDash() {
@@ -795,7 +1028,7 @@
     sound.playSell();
     addPopup(state.player.x, state.player.y - 22, `+$${val.toLocaleString()}`, '#4ade80', 13);
     if (!silentToast) showToast(`Sold cargo for +$${val.toLocaleString()}!`);
-    drawerDirty = true;
+    hudDirty = true;
   }
 
   function returnToSurface() {
@@ -807,8 +1040,11 @@
     mobs.length = 0;
     swarmGraceTimer = 60.0;
     camera.x = state.player.x; camera.y = state.player.y;
-    if (getTotalCargoValue() > 0) sellCargo(false);
-    drawerDirty = true;
+    if (getTotalCargoValue() > 0) {
+      if (state.market?.autoSellOnSurface !== false) sellCargo(false);
+      else stashCargoToVault(false);
+    }
+    hudDirty = true;
   }
 
   function syncDrones() {
@@ -821,6 +1057,10 @@
     if (hitStopTimer > 0) { hitStopTimer -= dt; return; }
     const p = state.player, w = getCurrentWorld();
     const depth = currentDepthM();
+
+    const m = state.market || (state.market = createMarketState());
+    m.tickTimer -= dt;
+    if (m.tickTimer <= 0) tickMarket();
 
     if (state.buffs.overdrive > 0) state.buffs.overdrive = Math.max(0, state.buffs.overdrive - dt);
     if (state.buffs.infLaser > 0) state.buffs.infLaser = Math.max(0, state.buffs.infLaser - dt);
@@ -836,7 +1076,6 @@
     const regen = skLvl('dm_regen') * 4;
     if (regen > 0 && p.hp < getMaxHullHp()) p.hp = Math.min(getMaxHullHp(), p.hp + regen * dt);
 
-    // Periodic world hazards (Pressure / Flare / EMP)
     if (depth >= 8) {
       hazardTickTimer -= dt;
       if (hazardTickTimer <= 0) {
@@ -941,7 +1180,7 @@
     if (getTile(pCol, pRow).type === 'pad') {
       p.hp = Math.min(getMaxHullHp(), p.hp + dt * 50);
       p.heat = Math.max(0, p.heat - dt * 40);
-      if (getTotalCargoValue() > 0) sellCargo(false);
+      if (getTotalCargoValue() > 0 && state.market?.autoSellOnSurface !== false) sellCargo(false);
     }
 
     const convLvl = getDroneStat('conveyorLvl');
@@ -1105,8 +1344,47 @@
     syncLiveHUD();
   }
 
+  function formatTickerPreview(m) {
+    const secLeft = Math.max(1, Math.ceil(m.tickTimer));
+    const discovered = getDiscoveredOres();
+    if (discovered.length === 0) {
+      return `MARKET · MINE ORES (${secLeft}s)`;
+    }
+    if (m.event && isOreDiscovered(m.event.oreId)) {
+      return `${m.event.text} · ${secLeft}s`;
+    }
+    let bestOre = discovered[0];
+    let bestMult = getOreMarketMult(bestOre.id);
+    discovered.forEach((o) => {
+      const cur = getOreMarketMult(o.id);
+      if (cur > bestMult) { bestMult = cur; bestOre = o; }
+    });
+    const pct = Math.round((bestMult - 1) * 100);
+    return `${bestOre.icon} ${bestOre.name} ${pct >= 0 ? `+${pct}%` : `${pct}%`} · ${secLeft}s`;
+  }
+
+  function updateMarketTickerPill() {
+    const m = state.market || createMarketState();
+    const secLeft = Math.max(1, Math.ceil(m.tickTimer));
+    const tickerEl = document.getElementById('tickerText');
+    const btn = document.getElementById('btnMarketTicker');
+    const previewEl = document.getElementById('marketTickerPreviewText');
+
+    if (secLeft !== lastTickerSec || hudDirty) {
+      lastTickerSec = secLeft;
+      const text = formatTickerPreview(m);
+      if (tickerEl) tickerEl.textContent = text;
+      if (previewEl) previewEl.textContent = text;
+      if (btn) btn.classList.toggle('market-alert-glow', !!m.alertTriggered);
+      const cd = document.getElementById('marketTickCountdown');
+      if (cd) cd.textContent = `${Math.max(0, m.tickTimer).toFixed(1)}s`;
+    }
+  }
+
   function syncLiveHUD() {
     const p = state.player;
+    updateMarketTickerPill();
+
     const swarmBadge = document.getElementById('swarmBadge');
     if (mobs.length > 0) {
       swarmBadge.classList.remove('hidden');
@@ -1178,8 +1456,8 @@
     document.getElementById('hudDepth').textContent = `${depth}m`;
     document.getElementById('hudMaxDepth').textContent = `${maxD}m`;
 
-    if (drawerDirty) {
-      drawerDirty = false;
+    if (hudDirty) {
+      hudDirty = false;
       refreshSummaryAndActiveTab();
     }
   }
@@ -1191,9 +1469,10 @@
 
   function resizeCanvas() {
     const box = document.getElementById('canvasContainer');
+    if (!box) return;
     const dpr = Math.min(window.devicePixelRatio || 1, state.graphics?.dprScale || 1);
-    canvas.width = Math.floor(box.clientWidth * dpr);
-    canvas.height = Math.floor(box.clientHeight * dpr);
+    canvas.width = Math.max(1, Math.floor(box.clientWidth * dpr));
+    canvas.height = Math.max(1, Math.floor(box.clientHeight * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bgCacheKey = '';
   }
@@ -1272,7 +1551,6 @@
       }
     }
 
-    // Bots
     mctx.fillStyle = '#38bdf8';
     drones.forEach((d) => {
       const dx = mw * 0.5 + (d.x / TILE_SIZE - pCol) * pxTile;
@@ -1280,7 +1558,6 @@
       mctx.fillRect(dx - 1, dy - 1, 2.5, 2.5);
     });
 
-    // Mobs
     mctx.fillStyle = '#fb7185';
     mobs.forEach((m) => {
       const mx = mw * 0.5 + (m.x / TILE_SIZE - pCol) * pxTile;
@@ -1288,7 +1565,6 @@
       mctx.fillRect(mx - 1.5, my - 1.5, 3, 3);
     });
 
-    // Bosses
     mctx.fillStyle = '#e879f9';
     bosses.forEach((b) => {
       const bx = mw * 0.5 + (b.x / TILE_SIZE - pCol) * pxTile;
@@ -1296,7 +1572,6 @@
       mctx.beginPath(); mctx.arc(bx, by, 3.5, 0, Math.PI * 2); mctx.fill();
     });
 
-    // Player marker
     mctx.fillStyle = '#fde047';
     mctx.strokeStyle = '#020617';
     mctx.lineWidth = 1;
@@ -1392,8 +1667,8 @@
     const g = state.graphics || GRAPHICS_PRESETS.balanced;
     const botScale = getBotScale(currentDepthM());
 
-    camera.x += (state.player.x - camera.x) * 0.14;
-    camera.y += (state.player.y - camera.y) * 0.14;
+    camera.x += (state.player.x - camera.x) * 0.16;
+    camera.y += (state.player.y - camera.y) * 0.16;
     const useShake = g.shake !== false;
     const sx = useShake && camera.shake > 0 ? (Math.random() - 0.5) * camera.shake * 2 : 0;
     const sy = useShake && camera.shake > 0 ? (Math.random() - 0.5) * camera.shake * 2 : 0;
@@ -1471,7 +1746,6 @@
     mobs.forEach(drawMob);
     bosses.forEach(drawCavernBoss);
 
-    // Larger Scaling Bots
     drones.forEach((d) => {
       if (d.laserTimer > 0 && d.laserTo) {
         ctx.strokeStyle = state.player.empTimer > 0 ? '#64748b' : '#38bdf8';
@@ -1605,9 +1879,289 @@
     const btn = document.getElementById('btnBuyRadialNode');
     if (btn) btn.addEventListener('click', () => {
       if (state.cores >= cost) {
-        state.cores -= cost; state.skillLevels[n.id] = lvl + 1; sound.playUpgrade(); saveGame(true); drawerDirty = true; renderRadialTree();
+        state.cores -= cost; state.skillLevels[n.id] = lvl + 1; sound.playUpgrade(); saveGame(true); hudDirty = true; renderRadialTree();
       }
     });
+  }
+
+  function updateNotificationDots() {
+    const canBuyUp = UPGRADE_DEFS.some((d) => {
+      const lvl = state.levels[d.id] ?? 0;
+      if (lvl >= d.maxLevel) return false;
+      const cost = getUpgradeCost(d, Math.max(0, lvl - (d.id === 'wideBore' || d.id === 'seismicPulse' || d.id === 'vaultCap' ? 0 : 1)));
+      return state.cash >= cost;
+    });
+    const canBuyBot = DRONE_UPGRADE_DEFS.some((d) => {
+      const lvl = state.droneLevels[d.id] || 0;
+      return lvl < d.maxLevel && state.cash >= getUpgradeCost(d, lvl);
+    });
+    const hasSkillPts = state.cores > 0;
+    const hasQuestReady = QUEST_TEMPLATES.some((q) => {
+      const tier = state.claimedQuests[q.id] || 0;
+      const goal = Math.round(q.target * Math.pow(2.2, tier));
+      return (state.stats[q.metric] || 0) >= goal;
+    });
+    const canPres = getPrestigeGain() > 0 || canRebirth();
+    const hasAlertOrVault = !!(state.market?.alertTriggered) || getVaultUsed() > 0;
+
+    document.getElementById('dot-upgrades')?.classList.toggle('show', canBuyUp);
+    document.getElementById('dot-drones')?.classList.toggle('show', canBuyBot);
+    document.getElementById('dot-skills')?.classList.toggle('show', hasSkillPts);
+    document.getElementById('dot-quests')?.classList.toggle('show', hasQuestReady);
+    document.getElementById('dot-prestige')?.classList.toggle('show', canPres);
+    document.getElementById('dot-market')?.classList.toggle('show', hasAlertOrVault);
+    document.querySelector('.nav-tab[data-tab="market"]')?.classList.toggle('market-alert-glow', !!(state.market?.alertTriggered));
+  }
+
+  function getBulkPlan(def, currentLvl, isStartZero) {
+    const startOffset = isStartZero ? 0 : Math.max(0, currentLvl - 1);
+    const maxAdds = Math.max(0, def.maxLevel - currentLvl);
+    if (maxAdds <= 0) return { count: 0, totalCost: 0 };
+
+    const mode = state.buyAmount || '1';
+    const target = mode === 'max' ? maxAdds : Math.min(maxAdds, Number(mode) || 1);
+
+    let count = 0;
+    let totalCost = 0;
+    let cashLeft = state.cash;
+    for (let i = 0; i < target; i++) {
+      const c = getUpgradeCost(def, startOffset + i);
+      if (mode === 'max') {
+        if (cashLeft < c) break;
+        cashLeft -= c;
+      }
+      totalCost += c;
+      count += 1;
+    }
+    return { count, totalCost };
+  }
+
+  function renderMarketGraph() {
+    const c = document.getElementById('marketChartCanvas');
+    if (!c) return;
+    const g = c.getContext('2d');
+    const w = c.width, h = c.height;
+    const m = state.market || createMarketState();
+    const discovered = getDiscoveredOres();
+    const activeOre = discovered.find((o) => o.id === selectedMarketOreId) || discovered[0];
+
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#020617';
+    g.fillRect(0, 0, w, h);
+
+    g.strokeStyle = 'rgba(148,163,184,0.12)';
+    g.lineWidth = 1;
+    for (let i = 1; i <= 4; i++) {
+      const gy = (h / 5) * i;
+      g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke();
+    }
+
+    if (!activeOre) {
+      g.fillStyle = '#64748b';
+      g.font = 'bold 13px "Chakra Petch", sans-serif';
+      g.textAlign = 'center';
+      g.fillText('MINE ORES TO UNLOCK MARKET CHARTS', w / 2, h / 2);
+      return;
+    }
+
+    const hist = m.history[activeOre.id] || [1.0];
+    const latest = hist[hist.length - 1] ?? 1.0;
+    const prev = hist[hist.length - 2] ?? latest;
+    const up = latest >= prev;
+    const strokeCol = up ? '#34d399' : '#fb7185';
+    const fillTop = up ? 'rgba(52,211,153,0.32)' : 'rgba(251,113,133,0.32)';
+
+    const minV = Math.min(0.45, ...hist) * 0.95;
+    const maxV = Math.max(1.5, ...hist) * 1.05;
+    const span = Math.max(0.1, maxV - minV);
+    const padX = 16, padY = 18;
+    const plotW = w - padX * 2, plotH = h - padY * 2;
+
+    const pts = hist.map((v, idx) => {
+      const x = padX + (idx / Math.max(1, hist.length - 1)) * plotW;
+      const y = padY + plotH - ((v - minV) / span) * plotH;
+      return { x, y, v };
+    });
+
+    const grad = g.createLinearGradient(0, padY, 0, h - padY);
+    grad.addColorStop(0, fillTop);
+    grad.addColorStop(1, 'rgba(2,6,23,0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(pts[0].x, h - padY);
+    pts.forEach((pt) => g.lineTo(pt.x, pt.y));
+    g.lineTo(pts[pts.length - 1].x, h - padY);
+    g.closePath();
+    g.fill();
+
+    g.strokeStyle = strokeCol;
+    g.lineWidth = 2.5;
+    g.beginPath();
+    pts.forEach((pt, idx) => {
+      if (idx === 0) g.moveTo(pt.x, pt.y);
+      else g.lineTo(pt.x, pt.y);
+    });
+    g.stroke();
+
+    const last = pts[pts.length - 1];
+    g.fillStyle = strokeCol;
+    g.beginPath(); g.arc(last.x, last.y, 4, 0, Math.PI * 2); g.fill();
+  }
+
+  function renderMarketTab() {
+    const el = document.getElementById('tab-market');
+    if (!el) return;
+    const m = state.market || (state.market = createMarketState());
+    const discovered = getDiscoveredOres();
+    if (discovered.length > 0 && !discovered.some((o) => o.id === selectedMarketOreId)) {
+      selectedMarketOreId = discovered[0].id;
+    }
+    const ore = discovered.find((o) => o.id === selectedMarketOreId) || null;
+    const mult = ore ? getOreMarketMult(ore.id) : 1.0;
+    const pct = Math.round((mult - 1) * 100);
+    const unitPrice = ore ? getOreUnitPrice(ore.id, ore.value) : 0;
+    const alertVal = ore ? (m.alerts[ore.id] ?? 1.35) : 1.35;
+
+    const vaultUsed = getVaultUsed();
+    const vaultCap = getVaultCapacity();
+    const vaultVal = getVaultTotalValue();
+    const cargoUsed = getCargoUsed();
+    const cargoVal = getTotalCargoValue();
+    const vaultRows = Object.entries(state.vault || {}).filter(([, c]) => c > 0);
+
+    el.innerHTML = `
+      <!-- TICKER PREVIEW + ALERT STATUS BAR -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] uppercase font-display font-bold text-slate-400">Ticker Preview:</span>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-emerald-500/40 text-emerald-200 text-[11px]">📈 <strong id="marketTickerPreviewText">${formatTickerPreview(m)}</strong></span>
+        </div>
+        <div class="flex items-center gap-2 text-[11px]">
+          ${m.alertTriggered ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400 text-emerald-200">🔔 Target Hit: ${m.alertOreName}</span>` : `<span class="text-slate-400">Discovered Ores: <strong class="text-amber-300">${discovered.length}/${ALL_ORE_DEFS.length}</strong></span>`}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${ore ? ore.icon : '❓'}</span>
+              <div>
+                <div class="font-display font-bold text-base text-slate-100">${ore ? ore.name : '???'} ${ore ? `<span class="text-xs font-mono-num px-2 py-0.5 rounded ${pct >= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${mult.toFixed(2)}x (${pct >= 0 ? `+${pct}%` : `${pct}%`})</span>` : ''}</div>
+                <div class="text-[11px] font-mono-num text-slate-400">Est. Unit Value: <strong class="text-emerald-300">$${unitPrice.toLocaleString()}</strong> · Next Tick: <strong id="marketTickCountdown" class="text-sky-300">${Math.max(0, m.tickTimer).toFixed(1)}s</strong></div>
+              </div>
+            </div>
+            ${ore ? `<div class="flex items-center gap-2 text-xs font-mono-num">
+              <label class="text-[10px] text-slate-400">Alert:</label>
+              <input id="marketAlertInput" type="number" step="0.05" min="0.5" max="2.5" value="${alertVal}" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-amber-300 text-xs" />
+              <button id="btnToggleAutoLimit" class="game-btn px-2.5 py-1 rounded-lg text-[10px] font-bold border ${m.autoLimitSell ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">Auto-Sell: ${m.autoLimitSell ? 'ON' : 'OFF'}</button>
+            </div>` : ''}
+          </div>
+
+          <canvas id="marketChartCanvas" width="640" height="205" class="w-full h-48 rounded-xl border border-slate-800"></canvas>
+
+          <div class="flex gap-1.5 overflow-x-auto custom-scroll pb-1">
+            ${ALL_ORE_DEFS.map((o) => {
+              const known = isOreDiscovered(o.id);
+              if (!known) {
+                return `<div class="shrink-0 px-2.5 py-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 text-[10px] font-mono-num text-slate-600">???</div>`;
+              }
+              const om = getOreMarketMult(o.id);
+              const op = Math.round((om - 1) * 100);
+              const act = ore && o.id === ore.id;
+              return `<button data-orepick="${o.id}" class="ore-pick-btn game-btn shrink-0 px-2.5 py-1.5 rounded-xl border text-[10px] font-mono-num font-bold ${act ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'}">${o.icon} ${o.name} <span class="${op >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${op >= 0 ? `+${op}%` : `${op}%`}</span></button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-sm text-indigo-300">🏦 ORE VAULT</h3>
+              <span class="font-mono-num text-xs text-slate-300">${vaultUsed} / ${vaultCap}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-indigo-500 to-sky-400" style="width:${Math.min(100, (vaultUsed / Math.max(1, vaultCap)) * 100)}%"></div></div>
+
+            <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl p-2 text-[11px]">
+              <span class="text-slate-400">Surface Return:</span>
+              <button id="btnToggleSurfaceAutoSell" class="game-btn px-2.5 py-0.5 rounded-lg font-mono-num text-[10px] font-bold border ${m.autoSellOnSurface !== false ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-indigo-500/20 border-indigo-400 text-indigo-200'}">${m.autoSellOnSurface !== false ? 'Auto-Sell Cargo' : 'Stash to Vault'}</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnMarketStashCargo" ${cargoUsed > 0 && vaultUsed < vaultCap ? '' : 'disabled'} class="game-btn bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-[11px] font-display font-bold">📥 Stash Cargo (${cargoUsed})</button>
+              <button id="btnMarketSellCargo" ${cargoVal > 0 ? '' : 'disabled'} class="game-btn bg-emerald-700 hover:bg-emerald-600 text-white py-2 rounded-xl text-[11px] font-display font-bold">💵 Sell Cargo (+$${cargoVal.toLocaleString()})</button>
+            </div>
+
+            <div class="max-h-44 overflow-y-auto custom-scroll space-y-1.5 pr-1">
+              ${vaultRows.length > 0 ? vaultRows.map(([key, cnt]) => {
+                const [, kind, id] = key.split(':');
+                const info = getItemInfo(key);
+                const itemMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
+                const valEach = Math.round(info.baseVal * getValueMult() * itemMult);
+                return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2 text-[11px]">
+                  <div><div class="font-bold text-slate-100">${info.icon} ${info.name} <span class="text-indigo-300 font-mono-num">x${cnt}</span></div><div class="text-[10px] font-mono-num text-emerald-300">$${valEach.toLocaleString()} ea (${itemMult.toFixed(2)}x)</div></div>
+                  <div class="flex gap-1">
+                    <button data-vsell="${key}" data-vamt="1" class="vsell-btn game-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono-num text-[10px]">1</button>
+                    <button data-vsell="${key}" data-vamt="10" class="vsell-btn game-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono-num text-[10px]">10</button>
+                    <button data-vsell="${key}" data-vamt="all" class="vsell-btn game-btn px-2 py-1 rounded bg-emerald-600 text-white font-mono-num text-[10px]">ALL</button>
+                  </div>
+                </div>`;
+              }).join('') : '<div class="text-xs text-slate-500 italic text-center py-4">Vault is empty. Stash ores to hold for market spikes!</div>'}
+            </div>
+          </div>
+
+          <button id="btnSellAllVault" ${vaultVal > 0 ? '' : 'disabled'} class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-display font-bold text-xs">💰 SELL ALL VAULT (+$${vaultVal.toLocaleString()})</button>
+        </div>
+      </div>
+    `;
+
+    renderMarketGraph();
+
+    el.querySelectorAll('.ore-pick-btn').forEach((b) => b.addEventListener('click', () => {
+      selectedMarketOreId = b.getAttribute('data-orepick');
+      renderMarketTab();
+    }));
+    if (ore) {
+      document.getElementById('marketAlertInput')?.addEventListener('change', (e) => {
+        const v = Math.max(0.5, Math.min(2.5, Number(e.target.value) || 1.35));
+        m.alerts[ore.id] = v;
+        m.alertTriggered = false;
+        saveGame(true);
+        updateNotificationDots();
+      });
+      document.getElementById('btnToggleAutoLimit')?.addEventListener('click', () => {
+        m.autoLimitSell = !m.autoLimitSell;
+        if (m.autoLimitSell) m.alertTriggered = false;
+        saveGame(true);
+        renderMarketTab();
+        updateNotificationDots();
+      });
+    }
+    document.getElementById('btnToggleSurfaceAutoSell')?.addEventListener('click', () => {
+      m.autoSellOnSurface = m.autoSellOnSurface === false ? true : false;
+      saveGame(true);
+      renderMarketTab();
+    });
+    document.getElementById('btnMarketStashCargo')?.addEventListener('click', () => { stashCargoToVault(false); updateHUD(); });
+    document.getElementById('btnMarketSellCargo')?.addEventListener('click', () => { sellCargo(false); updateHUD(); });
+    document.getElementById('btnSellAllVault')?.addEventListener('click', () => { sellAllVault(false); updateHUD(); });
+    el.querySelectorAll('.vsell-btn').forEach((b) => b.addEventListener('click', () => {
+      const key = b.getAttribute('data-vsell');
+      const amtStr = b.getAttribute('data-vamt');
+      const have = state.vault[key] || 0;
+      const take = amtStr === 'all' ? have : Math.min(have, Number(amtStr) || 1);
+      if (take <= 0) return;
+      const [, kind, id] = key.split(':');
+      const info = getItemInfo(key);
+      const mMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
+      const earned = Math.round(info.baseVal * take * getValueMult() * mMult);
+      state.vault[key] -= take;
+      if (state.vault[key] <= 0) delete state.vault[key];
+      state.cash += earned;
+      sound.playSell();
+      showToast(`Sold ${take}x ${info.name} for +$${earned.toLocaleString()}!`);
+      updateHUD();
+    }));
   }
 
   function refreshSummaryAndActiveTab() {
@@ -1632,43 +2186,62 @@
     document.getElementById('menuStatRebirths').textContent = state.rebirthCount || 0;
     document.getElementById('menuStatMobs').textContent = (state.stats.mobsKilled || 0).toLocaleString();
 
+    const cUsed = getCargoUsed();
     const sellVal = getTotalCargoValue();
     document.getElementById('btnSellNow').disabled = sellVal <= 0;
     document.getElementById('sellValuePreview').textContent = `+$${sellVal.toLocaleString()}`;
-    document.getElementById('cargoSlots').innerHTML = Object.entries(state.cargo).filter(([, c]) => c > 0).map(([k, c]) => {
-      const info = getItemInfo(k);
-      return `<div class="shrink-0 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-0.5 text-[10px] font-mono-num">${info.icon} ${c}</div>`;
-    }).join('') || '<span class="text-[11px] text-slate-400 italic px-1">Empty</span>';
+    const btnStash = document.getElementById('btnStashNow');
+    if (btnStash) {
+      btnStash.disabled = cUsed <= 0 || getVaultUsed() >= getVaultCapacity();
+      document.getElementById('stashCountPreview').textContent = `${getVaultUsed()}/${getVaultCapacity()}`;
+    }
+
+    const cargoEntries = Object.entries(state.cargo).filter(([, c]) => c > 0);
+    document.getElementById('cargoSlots').innerHTML = cargoEntries.length > 0
+      ? cargoEntries.map(([k, c]) => {
+          const info = getItemInfo(k);
+          return `<div class="shrink-0 bg-slate-800 border border-amber-400/35 rounded-lg px-2 py-0.5 text-[11px] font-mono-num text-amber-100">${info.icon} <strong>${c}</strong> <span class="text-[9px] text-slate-400">${info.name.split(' ')[0]}</span></div>`;
+        }).join('')
+      : '<span class="text-[11px] text-slate-400 italic px-1">Cargo Empty</span>';
 
     document.getElementById('conveyorLabel').textContent = state.conveyorEnabled && getDroneStat('conveyorLvl') > 0 ? 'ON' : 'OFF';
+    updateMarketTickerPill();
+    updateNotificationDots();
 
-    if (!document.getElementById('tab-upgrades').classList.contains('hidden')) renderUpgradesTab();
-    else if (!document.getElementById('tab-drones').classList.contains('hidden')) renderDronesTab();
-    else if (!document.getElementById('tab-relics').classList.contains('hidden')) renderRelicsTab();
-    else if (!document.getElementById('tab-index').classList.contains('hidden')) renderIndexTab();
-    else if (!document.getElementById('tab-quests').classList.contains('hidden')) renderQuestsTab();
-    else if (!document.getElementById('tab-worlds').classList.contains('hidden')) renderWorldsTab();
-    else if (!document.getElementById('tab-prestige').classList.contains('hidden')) renderPrestigeTab();
+    if (state.activeTab === 'upgrades') renderUpgradesTab();
+    else if (state.activeTab === 'market') renderMarketTab();
+    else if (state.activeTab === 'drones') renderDronesTab();
+    else if (state.activeTab === 'relics') renderRelicsTab();
+    else if (state.activeTab === 'index') renderIndexTab();
+    else if (state.activeTab === 'quests') renderQuestsTab();
+    else if (state.activeTab === 'worlds') renderWorldsTab();
+    else if (state.activeTab === 'prestige') renderPrestigeTab();
   }
 
-  function updateHUD() { drawerDirty = true; refreshSummaryAndActiveTab(); }
+  function updateHUD() { hudDirty = true; refreshSummaryAndActiveTab(); }
 
   function renderUpgradesTab() {
     const el = document.getElementById('tab-upgrades');
     el.innerHTML = UPGRADE_DEFS.map((d) => {
       const lvl = state.levels[d.id] ?? 0;
-      const cost = getUpgradeCost(d, Math.max(0, lvl - (d.id === 'wideBore' || d.id === 'seismicPulse' ? 0 : 1)));
-      const can = lvl < d.maxLevel && state.cash >= cost;
-      return `<div class="rig-card bg-slate-950/85 border ${can ? 'border-amber-400/50' : 'border-slate-800'} rounded-xl p-2.5 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2"><span class="rig-card-icon text-xl">${d.icon}</span><div>
+      const isStartZero = d.id === 'wideBore' || d.id === 'seismicPulse' || d.id === 'vaultCap';
+      const plan = getBulkPlan(d, lvl, isStartZero);
+      const can = lvl < d.maxLevel && plan.count > 0 && state.cash >= plan.totalCost;
+      return `<div class="rig-card border ${can ? 'border-amber-400/50' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5"><span class="text-2xl">${d.icon}</span><div>
         <div class="font-display font-bold text-xs text-slate-100">${d.name} <span class="text-amber-300 font-mono-num">Lv.${lvl}</span></div>
         <div class="text-[10px] text-slate-400">${d.desc}</div></div></div>
-        <button data-up="${d.id}" ${can ? '' : 'disabled'} class="up-btn game-btn px-2.5 py-1.5 rounded-lg font-display font-bold text-[11px] ${can ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${lvl >= d.maxLevel ? 'MAX' : `$${cost.toLocaleString()}`}</button></div>`;
+        <button data-up="${d.id}" ${can ? '' : 'disabled'} class="up-btn game-btn shrink-0 px-3 py-1.5 rounded-lg font-display font-bold text-[11px] ${can ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${lvl >= d.maxLevel ? 'MAX' : plan.count > 0 ? `${plan.count > 1 ? `+${plan.count} · ` : ''}$${plan.totalCost.toLocaleString()}` : `$${getUpgradeCost(d, isStartZero ? 0 : Math.max(0, lvl - 1)).toLocaleString()}`}</button></div>`;
     }).join('');
     el.querySelectorAll('.up-btn').forEach((b) => b.addEventListener('click', () => {
       const id = b.getAttribute('data-up'), def = UPGRADE_DEFS.find((x) => x.id === id), lvl = state.levels[id] ?? 0;
-      const cost = getUpgradeCost(def, Math.max(0, lvl - (id === 'wideBore' || id === 'seismicPulse' ? 0 : 1)));
-      if (state.cash >= cost) { state.cash -= cost; state.levels[id] = lvl + 1; sound.playUpgrade(); saveGame(true); updateHUD(); }
+      const isStartZero = id === 'wideBore' || id === 'seismicPulse' || id === 'vaultCap';
+      const plan = getBulkPlan(def, lvl, isStartZero);
+      if (plan.count > 0 && state.cash >= plan.totalCost) {
+        state.cash -= plan.totalCost;
+        state.levels[id] = lvl + plan.count;
+        sound.playUpgrade(); saveGame(true); updateHUD();
+      }
     }));
   }
 
@@ -1676,31 +2249,39 @@
     const el = document.getElementById('tab-drones');
     const dM = currentDepthM();
     el.innerHTML = `<div class="rig-card bg-sky-950/50 border border-sky-500/35 rounded-xl p-2.5 text-[11px] text-sky-200 flex justify-between font-mono-num"><span>Bot Scale: ${getBotScale(dM)}x</span><strong>${getDroneDamage(dM).toLocaleString()} DMG</strong></div>` +
+      `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">` +
       DRONE_UPGRADE_DEFS.map((d) => {
-        const lvl = state.droneLevels[d.id] || 0, cost = getUpgradeCost(d, lvl), can = lvl < d.maxLevel && state.cash >= cost;
-        return `<div class="rig-card bg-slate-950/85 border ${can ? 'border-purple-400/50' : 'border-slate-800'} rounded-xl p-2.5 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2"><span class="rig-card-icon text-xl">${d.icon}</span><div>
+        const lvl = state.droneLevels[d.id] || 0;
+        const plan = getBulkPlan(d, lvl, true);
+        const can = lvl < d.maxLevel && plan.count > 0 && state.cash >= plan.totalCost;
+        return `<div class="rig-card border ${can ? 'border-purple-400/50' : 'border-slate-800'} rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5"><span class="text-2xl">${d.icon}</span><div>
           <div class="font-display font-bold text-xs text-slate-100">${d.name} <span class="text-purple-300 font-mono-num">Lv.${lvl}</span></div>
           <div class="text-[10px] text-slate-400">${d.desc}</div></div></div>
-          <button data-dr="${d.id}" ${can ? '' : 'disabled'} class="dr-btn game-btn px-2.5 py-1.5 rounded-lg font-display font-bold text-[11px] ${can ? 'bg-purple-500 text-white' : 'bg-slate-800 text-slate-400'}">${lvl >= d.maxLevel ? 'MAX' : `$${cost.toLocaleString()}`}</button></div>`;
-      }).join('');
+          <button data-dr="${d.id}" ${can ? '' : 'disabled'} class="dr-btn game-btn shrink-0 px-3 py-1.5 rounded-lg font-display font-bold text-[11px] ${can ? 'bg-purple-500 text-white' : 'bg-slate-800 text-slate-400'}">${lvl >= d.maxLevel ? 'MAX' : plan.count > 0 ? `${plan.count > 1 ? `+${plan.count} · ` : ''}$${plan.totalCost.toLocaleString()}` : `$${getUpgradeCost(d, lvl).toLocaleString()}`}</button></div>`;
+      }).join('') + `</div>`;
     el.querySelectorAll('.dr-btn').forEach((b) => b.addEventListener('click', () => {
       const id = b.getAttribute('data-dr'), def = DRONE_UPGRADE_DEFS.find((x) => x.id === id), lvl = state.droneLevels[id] || 0;
-      const cost = getUpgradeCost(def, lvl);
-      if (state.cash >= cost) { state.cash -= cost; state.droneLevels[id] = lvl + 1; sound.playUpgrade(); saveGame(true); updateHUD(); }
+      const plan = getBulkPlan(def, lvl, true);
+      if (plan.count > 0 && state.cash >= plan.totalCost) {
+        state.cash -= plan.totalCost;
+        state.droneLevels[id] = lvl + plan.count;
+        sound.playUpgrade(); saveGame(true); updateHUD();
+      }
     }));
   }
 
   function renderRelicsTab() {
     const el = document.getElementById('tab-relics');
     const maxS = getMaxRelicSlots();
-    el.innerHTML = `<div class="rig-card text-[11px] text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl p-2">Equipped: <strong class="text-amber-300">${state.relicsEquipped.length} / ${maxS}</strong> slots.</div>` +
+    el.innerHTML = `<div class="rig-card text-[11px] text-slate-300 border border-slate-800 rounded-xl p-2.5">Equipped: <strong class="text-amber-300">${state.relicsEquipped.length} / ${maxS}</strong> slots.</div>` +
+      `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">` +
       RELIC_DEFS.map((r) => {
         const owned = state.relicsOwned.includes(r.id), eq = state.relicsEquipped.includes(r.id);
-        return `<div class="rig-card bg-slate-950/85 border ${eq ? 'border-amber-400' : owned ? 'border-slate-700' : 'border-slate-900 opacity-50'} rounded-xl p-2.5 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2"><span class="rig-card-icon text-xl">${r.icon}</span><div><div class="font-display font-bold text-xs ${r.color}">${r.name}</div><div class="text-[10px] text-slate-400">${r.desc}</div></div></div>
+        return `<div class="rig-card border ${eq ? 'border-amber-400' : owned ? 'border-slate-700' : 'border-slate-900 opacity-50'} rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5"><span class="text-2xl">${r.icon}</span><div><div class="font-display font-bold text-xs ${r.color}">${r.name}</div><div class="text-[10px] text-slate-400">${r.desc}</div></div></div>
           ${owned ? `<button data-rel="${r.id}" class="rel-btn game-btn px-2.5 py-1 rounded-lg text-[10px] font-bold ${eq ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200'}">${eq ? 'UNEQUIP' : 'EQUIP'}</button>` : '<span class="text-[9px] text-slate-500">RARE</span>'}</div>`;
-      }).join('');
+      }).join('') + `</div>`;
     el.querySelectorAll('.rel-btn').forEach((b) => b.addEventListener('click', () => {
       const id = b.getAttribute('data-rel');
       if (state.relicsEquipped.includes(id)) state.relicsEquipped = state.relicsEquipped.filter((x) => x !== id);
@@ -1719,10 +2300,10 @@
         const count = state.discoveredOres[`${w.id}:${o.id}`] || 0;
         const isFound = count > 0;
         if (isFound) found += 1;
-        const boosted = Math.round(o.value * getValueMult());
+        const boosted = getOreUnitPrice(o.id, o.value);
         return isFound
-          ? `<div class="rig-card bg-slate-950/90 border border-emerald-500/35 rounded-xl p-2 flex items-center justify-between">
-              <div class="flex items-center gap-2"><span class="rig-card-icon text-lg">${o.icon}</span><div><div class="font-display font-bold text-xs text-slate-100">${o.name}</div><div class="text-[10px] font-mono-num text-slate-400">Mined: ${count}</div></div></div>
+          ? `<div class="rig-card border border-emerald-500/35 rounded-xl p-2 flex items-center justify-between">
+              <div class="flex items-center gap-2"><span class="text-lg">${o.icon}</span><div><div class="font-display font-bold text-xs text-slate-100">${o.name}</div><div class="text-[10px] font-mono-num text-slate-400">Mined: ${count}</div></div></div>
               <div class="text-right font-mono-num text-[10px]"><div class="text-emerald-300 font-bold">$${o.value} base</div><div class="text-amber-300">~$${boosted.toLocaleString()}</div></div>
             </div>`
           : `<div class="rig-card bg-slate-950/60 border border-slate-800/80 rounded-xl p-2 flex items-center justify-between opacity-75">
@@ -1730,9 +2311,9 @@
               <div class="text-[10px] font-mono-num text-slate-600">$?</div>
             </div>`;
       }).join('');
-      return `<div class="space-y-1.5"><div class="text-[10px] font-display font-bold text-amber-300 uppercase tracking-wider pt-1">${w.icon} W${w.index} ${w.name}</div>${rows}</div>`;
+      return `<div class="space-y-1.5"><div class="text-[10px] font-display font-bold text-amber-300 uppercase tracking-wider pt-1">${w.icon} W${w.index} ${w.name}</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${rows}</div></div>`;
     }).join('');
-    el.innerHTML = `<div class="rig-card bg-slate-950/85 border border-sky-500/35 rounded-xl p-2 flex justify-between text-[11px] font-mono-num"><span class="text-sky-200">Ore Index (25 Worlds)</span><strong class="text-emerald-300">${found} / ${total} Found</strong></div>` + html;
+    el.innerHTML = `<div class="rig-card border border-sky-500/35 rounded-xl p-2.5 flex justify-between text-[11px] font-mono-num"><span class="text-sky-200">Ore Index (25 Worlds)</span><strong class="text-emerald-300">${found} / ${total} Found</strong></div>` + html;
   }
 
   function applyGraphicsPreset(name) {
@@ -1748,15 +2329,15 @@
     const g = state.graphics || GRAPHICS_PRESETS.balanced;
     const presetBtn = (id, label, desc) => {
       const active = g.preset === id;
-      return `<button data-gpreset="${id}" class="gp-btn game-btn text-left p-2 rounded-xl border ${active ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-950/85 border-slate-800 text-slate-300 hover:border-slate-600'}"><div class="font-display font-bold text-xs">${label}</div><div class="text-[9px] text-slate-400">${desc}</div></button>`;
+      return `<button data-gpreset="${id}" class="gp-btn game-btn text-left p-2 rounded-xl border ${active ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'}"><div class="font-display font-bold text-xs">${label}</div><div class="text-[9px] text-slate-400">${desc}</div></button>`;
     };
     const toggleRow = (key, label, desc) => {
       const on = g[key] !== false;
-      return `<div class="bg-slate-950/85 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2"><div><div class="font-display font-bold text-xs text-slate-100">${label}</div><div class="text-[10px] text-slate-400">${desc}</div></div><button data-gtoggle="${key}" class="gt-btn game-btn px-2.5 py-1 rounded-lg font-mono-num text-[10px] font-bold border ${on ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">${on ? 'ON' : 'OFF'}</button></div>`;
+      return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2"><div><div class="font-display font-bold text-xs text-slate-100">${label}</div><div class="text-[10px] text-slate-400">${desc}</div></div><button data-gtoggle="${key}" class="gt-btn game-btn px-2.5 py-1 rounded-lg font-mono-num text-[10px] font-bold border ${on ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">${on ? 'ON' : 'OFF'}</button></div>`;
     };
     el.innerHTML = `
       <div class="grid grid-cols-3 gap-1.5">${presetBtn('low', 'Low', 'Max FPS')}${presetBtn('balanced', 'Balanced', 'Default')}${presetBtn('high', 'High', 'Full FX')}</div>
-      <div class="bg-slate-950/85 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2"><span class="font-display font-bold text-xs text-slate-100">Resolution Scale</span><div class="flex gap-1">${[1, 1.5, 2].map((val) => `<button data-gdpr="${val}" class="gd-btn game-btn px-2 py-1 rounded-lg text-[10px] font-mono-num font-bold border ${g.dprScale === val ? 'bg-sky-500/25 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">${val}x</button>`).join('')}</div></div>
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2"><span class="font-display font-bold text-xs text-slate-100">Resolution Scale</span><div class="flex gap-1">${[1, 1.5, 2].map((val) => `<button data-gdpr="${val}" class="gd-btn game-btn px-2 py-1 rounded-lg text-[10px] font-mono-num font-bold border ${g.dprScale === val ? 'bg-sky-500/25 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">${val}x</button>`).join('')}</div></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${toggleRow('oreGlow', 'Ore Glow', 'shadowBlur aura')}${toggleRow('spaceBg', 'Space Sky', 'Stars & nebulae')}${toggleRow('popups', 'Popups', 'Damage & ore text')}${toggleRow('shake', 'Screen Shake', 'Hit shake')}${toggleRow('fog', 'Darkness', 'Headlamp fog')}${toggleRow('minimap', 'Minimap', 'Top-right radar')}</div>
     `;
     el.querySelectorAll('.gp-btn').forEach((b) => b.addEventListener('click', () => applyGraphicsPreset(b.getAttribute('data-gpreset'))));
@@ -1772,7 +2353,7 @@
     const kb = state.keybinds || DEFAULT_KEYBINDS;
     const el = document.getElementById('hudControlsHint');
     if (!el) return;
-    el.innerHTML = `<strong class="text-slate-200">WASD/Arrows</strong> move · <strong class="text-slate-200">Click/Drag</strong> dig · <strong class="text-sky-300">${formatKeyCode(kb.blast)}</strong> Blast · <strong class="text-pink-300">${formatKeyCode(kb.laser)}</strong> Laser · <strong class="text-emerald-300">${formatKeyCode(kb.dash)}</strong> Dash · <strong class="text-amber-300">${formatKeyCode(kb.sell)}</strong> Sell · <strong class="text-slate-200">${formatKeyCode(kb.surface)}</strong> Surface`;
+    el.innerHTML = `<strong class="text-slate-200">WASD/Arrows</strong> move · <strong class="text-slate-200">Click/Drag</strong> dig · <strong class="text-sky-300">${formatKeyCode(kb.blast)}</strong> Blast · <strong class="text-pink-300">${formatKeyCode(kb.laser)}</strong> Laser · <strong class="text-emerald-300">${formatKeyCode(kb.dash)}</strong> Dash · <strong class="text-amber-300">${formatKeyCode(kb.sell)}</strong> Sell · <strong class="text-indigo-300">${formatKeyCode(kb.stash)}</strong> Stash · <strong class="text-slate-200">${formatKeyCode(kb.surface)}</strong> Surface`;
   }
 
   function renderKeybindsTab() {
@@ -1781,7 +2362,7 @@
     const kb = state.keybinds || (state.keybinds = { ...DEFAULT_KEYBINDS });
     el.innerHTML = Object.keys(DEFAULT_KEYBINDS).map((action) => {
       const isListening = listeningKeybindAction === action;
-      return `<div class="bg-slate-950/85 border ${isListening ? 'border-fuchsia-400' : 'border-slate-800'} rounded-xl p-2 flex items-center justify-between gap-2">
+      return `<div class="bg-slate-950 border ${isListening ? 'border-fuchsia-400' : 'border-slate-800'} rounded-xl p-2 flex items-center justify-between gap-2">
         <span class="text-xs font-display font-bold text-slate-200">${KEYBIND_LABELS[action]}</span>
         <button data-kb="${action}" class="kb-btn game-btn px-2.5 py-1 rounded-lg font-mono-num text-[10px] font-bold border ${isListening ? 'bg-fuchsia-600/30 border-fuchsia-400 text-fuchsia-200' : 'bg-slate-800 border-slate-600 text-amber-300'}">${isListening ? 'Press key...' : formatKeyCode(kb[action])}</button>
       </div>`;
@@ -1797,8 +2378,8 @@
     el.innerHTML = QUEST_TEMPLATES.map((q) => {
       const tier = state.claimedQuests[q.id] || 0, goal = Math.round(q.target * Math.pow(2.2, tier));
       const cur = state.stats[q.metric] || 0, ready = cur >= goal, cashR = Math.round(q.cashReward * Math.pow(2.5, tier));
-      return `<div class="rig-card bg-slate-950/85 border ${ready ? 'border-emerald-400/60' : 'border-slate-800'} rounded-xl p-2.5 space-y-1.5">
-        <div class="flex justify-between items-center text-xs"><span class="font-display font-bold text-slate-100"><span class="rig-card-icon inline-block">${q.icon}</span> ${q.title} <span class="text-slate-400">T${tier + 1}</span></span>
+      return `<div class="rig-card border ${ready ? 'border-emerald-400/60' : 'border-slate-800'} rounded-xl p-3 space-y-1.5">
+        <div class="flex justify-between items-center text-xs"><span class="font-display font-bold text-slate-100">${q.icon} ${q.title} <span class="text-slate-400">T${tier + 1}</span></span>
         <span class="font-mono-num text-[10px] text-emerald-300">+$${cashR.toLocaleString()} · +${q.shardReward}✦</span></div>
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-amber-400" style="width:${Math.min(100, (cur / goal) * 100)}%"></div></div>
         <div class="flex justify-between items-center text-[10px] font-mono-num text-slate-400"><span>${cur} / ${goal}</span>
@@ -1815,13 +2396,13 @@
     const el = document.getElementById('tab-worlds');
     el.innerHTML = WORLDS.map((w) => {
       const unlocked = state.prestigeCount >= w.reqPrestige, active = state.worldId === w.id;
-      return `<div class="rig-card bg-slate-950/85 border ${active ? 'border-amber-400' : unlocked ? 'border-slate-700' : 'border-slate-900 opacity-60'} rounded-xl p-2.5 flex items-center justify-between gap-2">
-        <div><div class="font-display font-bold text-xs text-slate-100"><span class="rig-card-icon inline-block">${w.icon}</span> W${w.index} ${w.name} <span class="text-[9px] text-fuchsia-300">E${w.era}</span></div>
+      return `<div class="rig-card border ${active ? 'border-amber-400' : unlocked ? 'border-slate-700' : 'border-slate-900 opacity-60'} rounded-xl p-3 flex items-center justify-between gap-2">
+        <div><div class="font-display font-bold text-xs text-slate-100">${w.icon} W${w.index} ${w.name} <span class="text-[9px] text-fuchsia-300">E${w.era}</span></div>
         <div class="text-[10px] font-mono-num text-amber-300">${w.valueMult}x Val · ${w.armor} ARM · ${w.hazard.toUpperCase()}</div></div>
         <button data-w="${w.id}" ${unlocked && !active ? '' : 'disabled'} class="w-btn game-btn px-2.5 py-1.5 rounded-lg font-display font-bold text-[11px] ${active ? 'bg-emerald-500/20 text-emerald-300' : unlocked ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'}">${active ? 'ACTIVE' : unlocked ? 'WARP' : `P${w.reqPrestige}`}</button></div>`;
     }).join('');
     el.querySelectorAll('.w-btn').forEach((b) => b.addEventListener('click', () => {
-      state.worldId = b.getAttribute('data-w'); tiles.clear(); exploredTiles.clear(); bosses.length = 0; mobs.length = 0; checkedBossBuckets.clear(); returnToSurface(); saveGame(true); updateHUD();
+      state.worldId = b.getAttribute('data-w'); tiles.clear(); exploredTiles.clear(); bosses.length = 0; mobs.length = 0; checkedBossBuckets.clear(); returnToSurface(); switchTab('play'); saveGame(true); updateHUD();
     }));
   }
 
@@ -1834,14 +2415,14 @@
     const nextRbCost = Number(Math.pow(Math.max(1.08, 1.24 - skLvl('au_rebirth') * 0.025), (state.rebirthCount || 0) + 1).toFixed(2));
     const el = document.getElementById('tab-prestige');
     el.innerHTML = `
-      <div class="rig-card bg-gradient-to-br from-fuchsia-950/80 to-slate-900 border border-fuchsia-400/50 rounded-2xl p-3.5 space-y-2.5">
+      <div class="rig-card bg-gradient-to-br from-fuchsia-950/80 to-slate-900 border border-fuchsia-400/50 rounded-2xl p-4 space-y-2.5">
         <div class="flex justify-between font-display font-bold"><span class="text-fuchsia-300">✦ CORE RESET</span><span class="font-mono-num text-xs text-amber-300">Prestige #${state.prestigeCount}</span></div>
         <p class="text-[11px] text-slate-300">Resets cash, depth, standard upgrades &amp; <strong>bot levels</strong>. Unlocks <strong class="text-amber-300">${nextTier.name} (${nextTier.dmgMult}x DMG)</strong>${nextWorld ? ` &amp; warps to <strong class="text-sky-300">${nextWorld.icon} ${nextWorld.name}</strong>` : ''}.</p>
         <div class="flex justify-between text-[11px] font-mono-num"><span class="text-slate-400">Target Depth</span><span class="text-sky-300">${maxD}m / ${w.targetDepth}m</span></div>
         <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-400 to-fuchsia-500" style="width:${Math.min(100, (maxD / w.targetDepth) * 100)}%"></div></div>
         <button id="btnDoPrestige" ${gain > 0 ? '' : 'disabled'} class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs">${gain > 0 ? `PRESTIGE (+${gain}✦) &amp; WARP` : `REACH ${w.targetDepth}M FIRST`}</button>
       </div>
-      <div class="rig-card bg-gradient-to-br from-amber-950/65 via-slate-950 to-fuchsia-950/50 border border-amber-400/60 rounded-2xl p-3.5 space-y-2.5">
+      <div class="rig-card bg-gradient-to-br from-amber-950/65 via-slate-950 to-fuchsia-950/50 border border-amber-400/60 rounded-2xl p-4 space-y-2.5">
         <div class="flex justify-between items-center font-display font-bold"><span class="text-amber-300">♻️ REBIRTH CYCLE</span><span class="font-mono-num text-xs text-fuchsia-300">RB:${state.rebirthCount || 0} · Ess:${state.rebirthEssence || 0}</span></div>
         <p class="text-[11px] text-slate-300">Every <strong>5 Prestiges</strong>, Rebirth resets to scratch for <strong class="text-emerald-300">${nextRbMult}x Money</strong> &amp; <strong class="text-fuchsia-300">+${rbGain} Essence</strong>. Upgrade costs gently scale to <strong class="text-sky-300">${nextRbCost}x</strong>.</p>
         <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400" style="width:${Math.min(100, (state.prestigeCount / 5) * 100)}%"></div></div>
@@ -1852,13 +2433,13 @@
     if (bp) bp.addEventListener('click', () => {
       state.cores += gain; state.prestigeCount += 1; state.cash = 0; state.cargo = {};
       state.mapSeed = Math.floor(Math.random() * 999999) + 1;
-      UPGRADE_DEFS.forEach((u) => { state.levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse') ? 0 : 1; });
+      UPGRADE_DEFS.forEach((u) => { state.levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse' || u.id === 'vaultCap') ? 0 : 1; });
       DRONE_UPGRADE_DEFS.forEach((u) => { state.droneLevels[u.id] = (u.id === 'droneCount' || u.id === 'conveyorLvl' || u.id === 'droneAoE') ? 0 : 1; });
       const unlockedWorld = WORLDS.find((x) => x.reqPrestige === state.prestigeCount);
       if (unlockedWorld) state.worldId = unlockedWorld.id;
       state.maxDepthByWorld[state.worldId] = 0;
       tiles.clear(); exploredTiles.clear(); bosses.length = 0; mobs.length = 0; drones.length = 0; checkedBossBuckets.clear();
-      returnToSurface(); sound.playPrestige(); saveGame(true); updateHUD();
+      returnToSurface(); switchTab('play'); sound.playPrestige(); saveGame(true); updateHUD();
       showToast(`🎉 Prestiged to ${getRigTier().name}${unlockedWorld ? ` — Warped to ${unlockedWorld.name}!` : '!'}`, 4500);
     });
     const br = document.getElementById('btnDoRebirth');
@@ -1869,10 +2450,10 @@
       state.prestigeCount = 0; state.cores = 0; state.cash = 0; state.cargo = {};
       state.worldId = WORLDS[0].id; state.mapSeed = Math.floor(Math.random() * 999999) + 1;
       WORLDS.forEach((xw) => { state.maxDepthByWorld[xw.id] = 0; });
-      UPGRADE_DEFS.forEach((u) => { state.levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse') ? 0 : 1; });
+      UPGRADE_DEFS.forEach((u) => { state.levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse' || u.id === 'vaultCap') ? 0 : 1; });
       DRONE_UPGRADE_DEFS.forEach((u) => { state.droneLevels[u.id] = (u.id === 'droneCount' || u.id === 'conveyorLvl' || u.id === 'droneAoE') ? 0 : 1; });
       tiles.clear(); exploredTiles.clear(); bosses.length = 0; mobs.length = 0; drones.length = 0; checkedBossBuckets.clear();
-      returnToSurface(); sound.playRebirth(); saveGame(true); updateHUD();
+      returnToSurface(); switchTab('play'); sound.playRebirth(); saveGame(true); updateHUD();
       showToast(`♻️ REBIRTH #${state.rebirthCount}! ${getRebirthMoneyMult()}x Money & +${ess} Essence!`, 5000);
     });
   }
@@ -1902,7 +2483,8 @@
     try {
       state.lastSavedAt = Date.now();
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-      document.getElementById('saveStatusText').textContent = `Saved at ${new Date().toLocaleTimeString()}`;
+      const st = document.getElementById('saveStatusText');
+      if (st) st.textContent = `Saved at ${new Date().toLocaleTimeString()}`;
       if (!silent) showToast('Game saved!');
     } catch (_) {}
   }
@@ -1913,10 +2495,19 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       const f = createInitialState();
+      const baseM = createMarketState();
       state = {
         ...f, ...parsed,
         graphics: { ...f.graphics, ...(parsed.graphics || {}) },
         keybinds: { ...f.keybinds, ...(parsed.keybinds || {}) },
+        market: {
+          ...baseM,
+          ...(parsed.market || {}),
+          prices: { ...baseM.prices, ...((parsed.market && parsed.market.prices) || {}) },
+          history: { ...baseM.history, ...((parsed.market && parsed.market.history) || {}) },
+          alerts: { ...baseM.alerts, ...((parsed.market && parsed.market.alerts) || {}) }
+        },
+        vault: { ...(parsed.vault || {}) },
         skillLevels: { ...f.skillLevels, ...(parsed.skillLevels || {}), ex_core: 1, dm_core: 1, ec_core: 1, au_core: 1 },
         levels: { ...f.levels, ...(parsed.levels || {}) },
         droneLevels: { ...f.droneLevels, ...(parsed.droneLevels || {}) },
@@ -1943,20 +2534,8 @@
     } catch (_) {}
   }
 
-  function switchTab(tab) {
-    document.querySelectorAll('.drawer-tab').forEach((b) => {
-      const act = b.getAttribute('data-tab') === tab;
-      b.className = act ? 'drawer-tab is-active py-1.5 rounded-lg text-amber-300 border border-amber-400/40' : 'drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60';
-    });
-    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
-    document.getElementById(`tab-${tab}`).classList.remove('hidden');
-    const drawer = document.getElementById('sideDrawer');
-    drawer.classList.remove('drawer-hidden');
-    if (state.uiMode === 'drawer') drawer.classList.add('force-open');
-    resizeCanvas(); updateHUD();
-  }
-
   function handleCanvasPointer(e, isClick = false) {
+    if (state.activeTab !== 'play') return;
     const rect = canvas.getBoundingClientRect();
     const wx = e.clientX - rect.left - rect.width * 0.5 + camera.x;
     const wy = e.clientY - rect.top - rect.height * 0.5 + camera.y;
@@ -1999,17 +2578,45 @@
       if (e.code === kb.laser) triggerLaser();
       if (e.code === kb.dash) triggerDash();
       if (e.code === kb.sell) sellCargo(false);
+      if (e.code === kb.stash) stashCargoToVault(false);
       if (e.code === kb.surface) returnToSurface();
       if (e.code === 'Escape') {
-        document.getElementById('skillOverlay').classList.add('hidden');
-        document.getElementById('gameMenuModal').classList.add('hidden');
-        document.getElementById('patchModal').classList.add('hidden');
+        const skillOpen = !document.getElementById('skillOverlay').classList.contains('hidden');
+        const menuOpen = !document.getElementById('gameMenuModal').classList.contains('hidden');
+        const patchOpen = !document.getElementById('patchModal').classList.contains('hidden');
+        if (skillOpen || menuOpen || patchOpen) {
+          document.getElementById('skillOverlay').classList.add('hidden');
+          document.getElementById('gameMenuModal').classList.add('hidden');
+          document.getElementById('patchModal').classList.add('hidden');
+        } else if (state.activeTab !== 'play') {
+          switchTab('play');
+        }
       }
     });
     window.addEventListener('keyup', (e) => keysDown.delete(e.code));
     canvas.addEventListener('pointerdown', (e) => { sound.unlock(); pointerDown = true; handleCanvasPointer(e, true); });
     window.addEventListener('pointerup', () => { pointerDown = false; });
     canvas.addEventListener('pointermove', (e) => handleCanvasPointer(e, false));
+
+    document.querySelectorAll('.nav-tab[data-tab]').forEach((b) => {
+      b.addEventListener('click', () => { sound.unlock(); switchTab(b.getAttribute('data-tab')); });
+    });
+    document.getElementById('btnClosePage')?.addEventListener('click', () => switchTab('play'));
+    document.getElementById('btnMarketTicker')?.addEventListener('click', () => {
+      if (state.market) state.market.alertTriggered = false;
+      switchTab('market');
+    });
+
+    document.querySelectorAll('.buy-amt-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.buyAmount = b.getAttribute('data-buy') || '1';
+        document.querySelectorAll('.buy-amt-btn').forEach((x) => {
+          const act = x.getAttribute('data-buy') === state.buyAmount;
+          x.className = act ? 'buy-amt-btn px-2.5 py-1 bg-amber-500 text-slate-950' : 'buy-amt-btn px-2.5 py-1 text-slate-300 hover:bg-slate-800';
+        });
+        updateHUD();
+      });
+    });
 
     document.getElementById('btnMinimapZoomIn')?.addEventListener('click', () => { minimapZoom = Math.min(6, minimapZoom + 1); });
     document.getElementById('btnMinimapZoomOut')?.addEventListener('click', () => { minimapZoom = Math.max(2, minimapZoom - 1); });
@@ -2023,7 +2630,8 @@
     document.getElementById('btnBlast').addEventListener('click', triggerBlast);
     document.getElementById('btnLaser').addEventListener('click', triggerLaser);
     document.getElementById('btnDash')?.addEventListener('click', triggerDash);
-    document.getElementById('btnSellNow').addEventListener('click', () => sellCargo(false));
+    document.getElementById('btnStashNow')?.addEventListener('click', () => { stashCargoToVault(false); updateHUD(); });
+    document.getElementById('btnSellNow').addEventListener('click', () => { sellCargo(false); updateHUD(); });
     document.getElementById('btnSurfaceReturn').addEventListener('click', returnToSurface);
     document.getElementById('btnConveyorToggle').addEventListener('click', () => { state.conveyorEnabled = !state.conveyorEnabled; updateHUD(); });
     document.getElementById('btnSound').addEventListener('click', () => { document.getElementById('soundIcon').textContent = sound.toggle() ? '🔊' : '🔇'; });
@@ -2055,18 +2663,15 @@
       tiles.clear(); exploredTiles.clear(); bosses.length = 0; mobs.length = 0; checkedBossBuckets.clear(); returnToSurface(); saveGame(true); updateHUD();
       showToast(`🎲 New map seed: ${state.mapSeed}`); document.getElementById('gameMenuModal').classList.add('hidden');
     });
-    document.getElementById('menuActionPanel').addEventListener('click', () => { toggleDrawerPanel(); document.getElementById('gameMenuModal').classList.add('hidden'); });
     document.getElementById('menuActionSave').addEventListener('click', () => saveGame(false));
     document.getElementById('menuActionPatch').addEventListener('click', () => { document.getElementById('gameMenuModal').classList.add('hidden'); showPatchNotes(); });
     document.getElementById('btnOpenPatchNotes').addEventListener('click', () => showPatchNotes());
     document.getElementById('btnClosePatch').addEventListener('click', () => document.getElementById('patchModal').classList.add('hidden'));
 
-    document.getElementById('btnCloseDrawer').addEventListener('click', toggleDrawerPanel);
     document.getElementById('btnQuickWorlds').addEventListener('click', () => switchTab('worlds'));
     document.getElementById('btnQuickPrestige').addEventListener('click', () => switchTab('prestige'));
     document.getElementById('btnOpenSkillOverlay').addEventListener('click', () => { document.getElementById('skillOverlay').classList.remove('hidden'); renderRadialTree(); });
-    document.getElementById('btnCloseSkillOverlay').addEventListener('click', () => document.getElementById('skillOverlay').classList.add('hidden'));
-    document.querySelectorAll('.drawer-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
+    document.getElementById('btnCloseSkillOverlay').addEventListener('click', () => { document.getElementById('skillOverlay').classList.add('hidden'); updateHUD(); });
     document.querySelectorAll('.tree-switch-btn').forEach((b) => b.addEventListener('click', () => {
       activeTreeKey = b.getAttribute('data-tree'); selectedSkillId = SKILL_TREES[activeTreeKey][0].id; treeView.x = 0; treeView.y = 0; renderRadialTree();
     }));
@@ -2091,7 +2696,7 @@
 
     document.getElementById('btnSaveNow').addEventListener('click', () => saveGame(false));
     function resetProfile() {
-      if (!confirm('Reset your entire profile and start from scratch? This wipes Cash, Prestiges, Rebirths, Shards, Relics, Skills, and your Ore Index.')) return;
+      if (!confirm('Reset your entire profile and start from scratch? This wipes Cash, Prestiges, Rebirths, Shards, Relics, Skills, Vault, and your Ore Index.')) return;
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem('drill_last_seen_patch');
       state = createInitialState();
@@ -2103,6 +2708,7 @@
       checkedBossBuckets.clear();
       applyUiMode('industrial');
       updateControlsHint();
+      switchTab('play');
       returnToSurface();
       saveGame(true);
       updateHUD();
@@ -2134,10 +2740,10 @@
 
   function runLoadingScreen() {
     const bar = document.getElementById('loadingBar'), status = document.getElementById('loadingStatus'), screen = document.getElementById('loadingScreen');
-    [[35, 'Loading 25 worlds & 5 eras...'], [65, 'Charging drill turbines...'], [92, 'Initializing minimap & skill trees...'], [100, 'Ready!']].forEach(([pct, msg], i) => {
-      setTimeout(() => { bar.style.width = `${pct}%`; status.textContent = msg; }, (i + 1) * 320);
+    [[35, 'Loading 25 worlds & 5 eras...'], [65, 'Charging drill turbines...'], [92, 'Initializing ore stock exchange & vault...'], [100, 'Ready!']].forEach(([pct, msg], i) => {
+      setTimeout(() => { bar.style.width = `${pct}%`; status.textContent = msg; }, (i + 1) * 220);
     });
-    setTimeout(() => { screen.style.opacity = '0'; setTimeout(() => screen.classList.add('hidden'), 500); }, 1550);
+    setTimeout(() => { screen.style.opacity = '0'; setTimeout(() => screen.classList.add('hidden'), 300); }, 1050);
   }
 
   let lastTime = performance.now();
@@ -2149,7 +2755,7 @@
   window.addEventListener('DOMContentLoaded', () => {
     loadGame(); applyUiMode(state.uiMode); updateControlsHint(); initAmbient(); resizeCanvas();
     camera.x = state.player.x; camera.y = state.player.y;
-    revealAroundPlayer(); bindEvents(); updateHUD(); runLoadingScreen(); checkPatchNotes();
+    revealAroundPlayer(); bindEvents(); switchTab(state.activeTab || 'play'); updateHUD(); runLoadingScreen(); checkPatchNotes();
     requestAnimationFrame(loop);
   });
 })();

@@ -19,6 +19,7 @@
     { id: 'seismicPulse', name: 'Seismic Pulse', icon: '🌊', desc: 'Triggers a shockwave every few broken blocks.', baseCost: 380, costScale: 2.45, baseVal: 0, perLevel: 1, maxLevel: 8 },
     { id: 'moveSpeed', name: 'Thruster Speed', icon: '🚀', desc: 'Rig movement speed (balanced cap).', baseCost: 55, costScale: 1.58, baseVal: 160, perLevel: 8, maxLevel: 25 },
     { id: 'cargoCap', name: 'Cargo Bay', icon: '📦', desc: 'Store more ore before selling.', baseCost: 30, costScale: 1.42, baseVal: 16, perLevel: 12, maxLevel: 200 },
+    { id: 'vaultCap', name: 'Ore Vault Storage', icon: '🏦', desc: 'Holds ores in your Vault to sell on market spikes.', baseCost: 75, costScale: 1.48, baseVal: 40, perLevel: 25, maxLevel: 80 },
     { id: 'hullHp', name: 'Armored Hull', icon: '🛡️', desc: 'Max HP against Hazards, Mobs & Bosses.', baseCost: 50, costScale: 1.48, baseVal: 110, perLevel: 36, maxLevel: 120 },
     { id: 'headlamp', name: 'Headlamp Beam', icon: '🔦', desc: 'Lights up deep underground fog.', baseCost: 55, costScale: 1.48, baseVal: 195, perLevel: 35, maxLevel: 35 },
     { id: 'heatShield', name: 'Hazard Seals', icon: '❄️', desc: 'Reduces heat, lava, gas, flare & pressure damage.', baseCost: 65, costScale: 1.50, baseVal: 0, perLevel: 8, maxLevel: 35 },
@@ -190,6 +191,15 @@
       return Math.round(getStatValue('cargoCap') * (1 + skLvl('ec_cargo') * 0.22));
     }
 
+    function getVaultUsed() {
+      const vault = getState().vault || {};
+      return Object.values(vault).reduce((a, b) => a + (b || 0), 0);
+    }
+
+    function getVaultCapacity() {
+      return Math.round(getStatValue('vaultCap') * (1 + skLvl('ec_cargo') * 0.15));
+    }
+
     function getMaxComboCap() {
       return 4.5 + skLvl('ec_combo') * 1.2;
     }
@@ -271,6 +281,8 @@
       getDroneDamage,
       getCargoUsed,
       getCargoCapacity,
+      getVaultUsed,
+      getVaultCapacity,
       getMaxComboCap,
       getValueMult,
       getItemInfo,
