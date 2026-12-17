@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Subterranean Drill — Overdrive</title>
+  <title>Subterranean Drill — Overdrive v1.1.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,6 +54,25 @@
       cursor: crosshair;
     }
 
+    body.ui-industrial header {
+      border-bottom-color: rgba(245, 158, 11, 0.35);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    body.ui-drawer-mode #sideDrawer:not(.force-open) {
+      display: none !important;
+    }
+    body:not(.ui-drawer-mode) #sideDrawer.drawer-hidden {
+      display: none !important;
+    }
+    body.ui-minimal header,
+    body.ui-minimal #sideDrawer,
+    body.ui-minimal #canvasContainer .hud-card {
+      background-color: rgba(9, 13, 22, 0.62) !important;
+      backdrop-filter: blur(6px);
+      border-color: rgba(148, 163, 184, 0.18) !important;
+      box-shadow: none !important;
+    }
+
     @keyframes pulse-ring {
       0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.75); }
       70% { box-shadow: 0 0 0 9px rgba(56, 189, 248, 0); }
@@ -75,11 +94,29 @@
     .shard-btn-glow { animation: shard-glow 2.2s ease-in-out infinite; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 overflow-hidden">
+<body class="ui-industrial bg-slate-950 text-slate-100 overflow-hidden">
+  <!-- LOADING SCREEN -->
+  <div id="loadingScreen" class="fixed inset-0 z-[100] bg-slate-950 flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+    <div class="relative flex flex-col items-center text-center max-w-md w-full">
+      <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-fuchsia-600 p-0.5 shadow-[0_0_40px_rgba(245,158,11,0.45)] mb-5">
+        <div class="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center text-4xl">⛏️</div>
+      </div>
+      <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-sky-300 to-fuchsia-300">
+        SUBTERRANEAN DRILL
+      </h1>
+      <div class="mt-2 px-3.5 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/40 text-fuchsia-200 font-display font-bold text-xs tracking-widest uppercase">
+        Slopped by Bodie
+      </div>
+      <div class="w-full h-2.5 bg-slate-900 border border-slate-700/80 rounded-full overflow-hidden mt-7 shadow-inner">
+        <div id="loadingBar" class="h-full bg-gradient-to-r from-amber-400 via-sky-400 to-fuchsia-500 transition-all duration-300" style="width: 15%"></div>
+      </div>
+      <p id="loadingStatus" class="text-[11px] font-mono-num text-slate-400 mt-2.5">Initializing drill rig...</p>
+    </div>
+  </div>
+
   <div id="app" class="relative w-full h-full flex flex-col overflow-hidden">
     <!-- TOP INDUSTRIAL HUD -->
     <header class="z-20 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-700/75 px-2 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shadow-xl">
-      <!-- World, Depth & Rig Tier -->
       <div class="flex items-center gap-1.5 sm:gap-2">
         <button id="btnQuickWorlds" title="Select World"
           class="game-btn flex items-center gap-2 bg-slate-950/90 hover:bg-slate-800 border border-amber-400/40 px-2.5 py-1 rounded-xl text-left">
@@ -97,7 +134,6 @@
           </div>
         </button>
 
-        <!-- Prominent Radial Skill Tree Trigger -->
         <button id="btnOpenSkillOverlay" title="Open Radial Skill Tree"
           class="game-btn shard-btn-glow flex items-center gap-1.5 bg-gradient-to-r from-fuchsia-600/30 to-purple-600/30 hover:from-fuchsia-500/45 hover:to-purple-500/45 border border-fuchsia-400/70 text-fuchsia-100 px-3 py-1.5 rounded-xl font-display font-bold text-xs">
           <span class="text-sm leading-none">✦</span>
@@ -105,7 +141,6 @@
           <span id="hudCores" class="font-mono-num bg-fuchsia-950/90 text-fuchsia-200 px-1.5 py-0.5 rounded-md text-[10px] border border-fuchsia-400/40">0</span>
         </button>
 
-        <!-- Rig Tier / Prestige Badge -->
         <button id="btnQuickPrestige" title="Core Reset & Digger Tier"
           class="game-btn hidden md:flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-xl text-left">
           <div class="leading-tight">
@@ -115,23 +150,22 @@
         </button>
       </div>
 
-      <!-- Core Meters: Hull HP, Heat, Cargo, Cash -->
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
         <div class="bg-slate-950/90 border border-rose-500/40 px-2 py-1 rounded-xl min-w-[76px] sm:min-w-[92px]">
           <div class="flex justify-between text-[9px] font-mono-num text-rose-200 leading-none mb-0.5">
-            <span>🛡️ HP</span><span id="hudHpText">100/100</span>
+            <span>HP</span><span id="hudHpText">120/120</span>
           </div>
           <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+            <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400" style="width: 100%"></div>
           </div>
         </div>
 
         <div class="bg-slate-950/90 border border-orange-500/35 px-2 py-1 rounded-xl min-w-[66px] sm:min-w-[80px]">
           <div class="flex justify-between text-[9px] font-mono-num text-orange-200 leading-none mb-0.5">
-            <span>🌡️</span><span id="hudHeatText">0%</span>
+            <span>HEAT</span><span id="hudHeatText">0%</span>
           </div>
           <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div id="hudHeatBar" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-rose-500 transition-all duration-100" style="width: 0%"></div>
+            <div id="hudHeatBar" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-rose-500" style="width: 0%"></div>
           </div>
         </div>
 
@@ -140,26 +174,28 @@
           <div id="hudCash" class="font-mono-num font-bold text-xs sm:text-sm text-emerald-300">0</div>
         </div>
 
-        <div class="bg-slate-950/90 border border-amber-500/35 px-2 py-1 rounded-xl flex items-center gap-1.5 min-w-[80px] sm:min-w-[100px]">
-          <span class="text-xs leading-none">📦</span>
+        <div class="bg-slate-950/90 border border-amber-500/35 px-2 py-1 rounded-xl flex items-center gap-1.5 min-w-[80px] sm:min-w-[96px]">
+          <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v9"/></svg>
           <div class="flex-1">
             <div class="flex items-center justify-between text-[9px] font-mono-num text-slate-200 leading-none mb-0.5">
               <span id="hudCargoVal">0/20</span>
             </div>
             <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-              <div id="hudCargoBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-150" style="width: 0%"></div>
+              <div id="hudCargoBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500" style="width: 0%"></div>
             </div>
           </div>
         </div>
 
         <button id="btnSurfaceReturn" title="Recall to Surface Pad (R)"
-          class="game-btn bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs px-2.5 py-1.5 rounded-xl border border-sky-300/40 flex items-center gap-1">
-          <span>🛸</span><span class="hidden lg:inline">Surface</span>
+          class="game-btn bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs px-2.5 py-1.5 rounded-xl border border-sky-300/40 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+          <span class="hidden lg:inline">Surface</span>
         </button>
 
-        <button id="btnToggleDrawer"
-          class="game-btn relative bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-display font-bold text-xs px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-200/60 flex items-center gap-1">
-          <span>⚙️</span><span class="hidden sm:inline">Menu</span>
+        <button id="btnOpenMenu" title="Open Game & Rig Menu"
+          class="game-btn relative bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-display font-bold text-xs px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-200/60 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span class="hidden sm:inline">Menu</span>
         </button>
 
         <button id="btnSound" title="Toggle Audio"
@@ -171,13 +207,18 @@
 
     <!-- MAIN LAYOUT -->
     <div class="relative flex-1 w-full h-full overflow-hidden flex">
-      <!-- CANVAS VIEWPORT -->
       <main id="canvasContainer" class="relative flex-1 w-full h-full overflow-hidden bg-slate-950">
         <canvas id="gameCanvas"></canvas>
 
+        <!-- Repositioned Update Button -->
+        <button id="updateBtn" style="display:none;"
+          class="absolute top-2.5 right-2.5 z-30 game-btn px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-display font-bold text-xs rounded-xl border-2 border-emerald-200 shadow-[0_4px_18px_rgba(16,185,129,0.5)]">
+          Update Available
+        </button>
+
         <!-- Top-Left Controls, Combo & Buffs -->
-        <div class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 max-w-[260px]">
-          <div class="bg-slate-900/80 backdrop-blur-sm border border-slate-700/60 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-300 shadow">
+        <div class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 max-w-[265px]">
+          <div class="hud-card bg-slate-900/80 backdrop-blur-sm border border-slate-700/60 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-300 shadow">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-amber-300 uppercase tracking-wide">Controls</span>
               <span id="hudBiomeTag" class="text-[9px] font-mono-num text-sky-300">TERRA</span>
@@ -187,37 +228,42 @@
             </p>
           </div>
 
-          <div id="comboBadge" class="hidden bg-slate-950/90 border border-amber-400/60 rounded-xl px-2.5 py-1 shadow-lg">
+          <div id="swarmBadge" class="hud-card hidden bg-rose-950/90 border border-rose-500/60 rounded-xl px-2.5 py-1 text-[10px] font-display font-bold text-rose-200 flex items-center justify-between">
+            <span>⚠️ SWARM ACTIVE</span>
+            <span id="swarmCountText" class="font-mono-num text-rose-300">0 mobs</span>
+          </div>
+
+          <div id="comboBadge" class="hud-card hidden bg-slate-950/90 border border-amber-400/60 rounded-xl px-2.5 py-1 shadow-lg">
             <div class="flex items-center justify-between font-display font-bold text-xs">
               <span class="text-amber-300">🔥 COMBO</span>
               <span id="comboText" class="font-mono-num text-amber-200">x1.2 (3)</span>
             </div>
             <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-1">
-              <div id="comboBar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500 transition-all duration-75" style="width: 100%"></div>
+              <div id="comboBar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500" style="width: 100%"></div>
             </div>
           </div>
 
           <div id="buffContainer" class="flex flex-wrap gap-1"></div>
 
-          <div id="toastBanner" class="hidden bg-slate-900/95 border border-amber-400/60 text-amber-200 rounded-xl px-3 py-1.5 text-xs font-medium shadow-xl">
+          <div id="toastBanner" class="hud-card hidden bg-slate-900/95 border border-amber-400/60 text-amber-200 rounded-xl px-3 py-1.5 text-xs font-medium shadow-xl">
             <span id="toastText"></span>
           </div>
         </div>
 
-        <!-- Boss Health Bar (Top Center when near a Cavern Boss) -->
-        <div id="bossBarBox" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[270px] sm:w-[390px] bg-slate-950/94 border-2 border-rose-500/75 rounded-2xl px-3.5 py-2 shadow-2xl">
+        <!-- Boss Health Bar -->
+        <div id="bossBarBox" class="hud-card hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[270px] sm:w-[390px] bg-slate-950/94 border-2 border-rose-500/75 rounded-2xl px-3.5 py-2 shadow-2xl">
           <div class="flex items-center justify-between text-xs font-display font-bold mb-1">
             <span class="text-rose-300 flex items-center gap-1.5"><span>👑</span><span id="bossName">STONE GOLEM</span></span>
             <span id="bossHpText" class="font-mono-num text-slate-100">500 / 500</span>
           </div>
           <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-            <div id="bossHpFill" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-100" style="width: 100%"></div>
+            <div id="bossHpFill" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400" style="width: 100%"></div>
           </div>
         </div>
 
         <!-- Bottom-Left Cargo Quick-Sell & Active Ability Buttons -->
         <div class="absolute bottom-3 left-3 z-10 flex items-end gap-2 max-w-[calc(100%-1.5rem)] flex-wrap">
-          <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-2 shadow-xl flex items-center gap-2 max-w-[230px] sm:max-w-sm">
+          <div class="hud-card bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-2 shadow-xl flex items-center gap-2 max-w-[230px] sm:max-w-sm">
             <div id="cargoSlots" class="flex items-center gap-1 overflow-x-auto custom-scroll py-0.5 min-w-[64px]">
               <span class="text-[11px] text-slate-400 italic px-1">Empty</span>
             </div>
@@ -229,21 +275,21 @@
           </div>
 
           <button id="btnBlast" title="Seismic Blast (Space)"
-            class="game-btn relative overflow-hidden bg-slate-900/92 border-2 border-sky-400/55 rounded-2xl px-3 py-1.5 shadow-xl flex flex-col items-center justify-center min-w-[74px] h-[52px]">
-            <div id="blastFill" class="absolute inset-x-0 bottom-0 bg-sky-500/35 transition-all duration-75" style="height: 100%"></div>
+            class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-sky-400/55 rounded-2xl px-3 py-1.5 shadow-xl flex flex-col items-center justify-center min-w-[74px] h-[52px]">
+            <div id="blastFill" class="absolute inset-x-0 bottom-0 bg-sky-500/35" style="height: 100%"></div>
             <span class="relative z-10 font-display font-bold text-[11px] text-sky-200 flex items-center gap-1"><span>💥</span><span>BLAST</span></span>
             <span id="blastText" class="relative z-10 font-mono-num text-[9px] text-sky-300">READY</span>
           </button>
 
           <button id="btnLaser" title="Plasma Laser Beam (E)"
-            class="game-btn relative overflow-hidden bg-slate-900/92 border-2 border-pink-400/55 rounded-2xl px-3 py-1.5 shadow-xl flex flex-col items-center justify-center min-w-[74px] h-[52px]">
-            <div id="laserFill" class="absolute inset-x-0 bottom-0 bg-pink-500/35 transition-all duration-75" style="height: 100%"></div>
+            class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-pink-400/55 rounded-2xl px-3 py-1.5 shadow-xl flex flex-col items-center justify-center min-w-[74px] h-[52px]">
+            <div id="laserFill" class="absolute inset-x-0 bottom-0 bg-pink-500/35" style="height: 100%"></div>
             <span class="relative z-10 font-display font-bold text-[11px] text-pink-200 flex items-center gap-1"><span>⚡</span><span>LASER</span></span>
             <span id="laserText" class="relative z-10 font-mono-num text-[9px] text-pink-300">READY</span>
           </button>
 
           <button id="btnConveyorToggle" title="Toggle Auto-Sell Conveyor Beam"
-            class="game-btn bg-slate-900/90 border border-slate-600 rounded-2xl px-2.5 py-1.5 shadow-xl flex flex-col items-center justify-center h-[52px] text-[10px] font-display font-bold">
+            class="hud-card game-btn bg-slate-900/90 border border-slate-600 rounded-2xl px-2.5 py-1.5 shadow-xl flex flex-col items-center justify-center h-[52px] text-[10px] font-display font-bold">
             <span id="conveyorIcon">📡</span>
             <span id="conveyorLabel" class="font-mono-num text-[9px] text-slate-400">OFF</span>
           </button>
@@ -264,36 +310,42 @@
       </main>
 
       <!-- TABBED COMMAND DRAWER -->
-      <aside id="sideDrawer" class="fixed sm:static inset-y-0 right-0 z-30 w-full max-w-[400px] sm:w-[375px] bg-slate-900/97 backdrop-blur-xl border-l border-slate-700/80 flex flex-col shadow-2xl transform translate-x-full sm:translate-x-0 transition-transform duration-200 ease-out">
+      <aside id="sideDrawer" class="w-full max-w-[400px] sm:w-[375px] bg-slate-900/97 backdrop-blur-xl border-l border-slate-700/80 flex flex-col shadow-2xl">
         <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between">
           <div>
             <h2 class="font-display font-bold text-sm tracking-wide text-amber-300">RIG COMMAND CENTER</h2>
-            <p class="text-[10px] text-slate-400">Upgrades · Drones · Relics · Quests · Worlds · Prestige</p>
+            <p class="text-[10px] text-slate-400">Upgrades · Drones · Relics · Index · Graphics · Worlds</p>
           </div>
-          <button id="btnCloseDrawer" class="sm:hidden game-btn bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg text-xs border border-slate-700">✕</button>
+          <button id="btnCloseDrawer" title="Hide Panel" class="game-btn bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg text-xs border border-slate-700">✕</button>
         </div>
 
-        <nav class="grid grid-cols-4 gap-1 p-2 bg-slate-950/75 border-b border-slate-800 text-[10px] font-display font-bold">
+        <nav class="grid grid-cols-3 gap-1 p-2 bg-slate-950/75 border-b border-slate-800 text-[10px] font-display font-bold">
           <button data-tab="upgrades" class="drawer-tab py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/40">Upgrades</button>
           <button data-tab="drones" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Drones</button>
           <button data-tab="relics" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Relics</button>
+          <button data-tab="index" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Index</button>
+          <button data-tab="graphics" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Graphics</button>
           <button data-tab="quests" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Quests</button>
           <button data-tab="worlds" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Worlds</button>
           <button data-tab="prestige" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Prestige</button>
           <button data-tab="save" class="drawer-tab py-1.5 rounded-lg bg-slate-800/70 text-slate-300 border border-slate-700/60">Save</button>
-          <button id="btnDrawerSkillOpen" class="py-1.5 rounded-lg bg-fuchsia-600/25 text-fuchsia-200 border border-fuchsia-400/50 hover:bg-fuchsia-500/35">✦ Tree</button>
         </nav>
 
         <div id="tab-upgrades" class="tab-panel flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
         <div id="tab-drones" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
         <div id="tab-relics" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
+        <div id="tab-index" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
+        <div id="tab-graphics" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
         <div id="tab-quests" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
         <div id="tab-worlds" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
         <div id="tab-prestige" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-3"></div>
         <div id="tab-save" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-3">
           <div class="bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
-            <h3 class="font-display font-bold text-sm text-amber-300">💾 Save &amp; Backup</h3>
-            <p class="text-[11px] text-slate-400">Autosaves every 5 seconds to localStorage, including offline timestamp tracking for your Drone Fleet &amp; Conveyor.</p>
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-sm text-amber-300">💾 Save &amp; Backup</h3>
+              <button id="btnOpenPatchNotes" class="game-btn text-[10px] font-display font-bold px-2 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40">Patch Notes</button>
+            </div>
+            <p class="text-[11px] text-slate-400">Autosaves every 5 seconds. Map Seed: <strong id="hudMapSeed" class="font-mono-num text-sky-300">—</strong></p>
             <div class="grid grid-cols-2 gap-2">
               <button id="btnSaveNow" class="game-btn bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-bold">Save Now</button>
               <button id="btnWipeSave" class="game-btn bg-rose-950/80 hover:bg-rose-900 text-rose-200 py-2 rounded-xl text-xs font-bold border border-rose-700/50">Wipe Save</button>
@@ -314,9 +366,60 @@
     </div>
   </div>
 
+  <!-- USEFUL GAME & RIG MENU MODAL -->
+  <div id="gameMenuModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-400/50 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="font-display font-bold text-lg text-amber-300">RIG &amp; GAME MENU</h3>
+          <p class="text-[11px] text-slate-400">UI Style · Quick Rig Actions · Telemetry · Patch Notes</p>
+        </div>
+        <button id="btnCloseGameMenu" class="game-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1 rounded-lg text-xs font-bold border border-slate-700">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-[11px] font-display font-bold uppercase tracking-wider text-sky-300">Interface Style</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button data-ui="industrial" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-amber-400/50 hover:border-amber-300">
+            <div class="font-display font-bold text-xs text-amber-300">Industrial HUD</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Tactical borders &amp; full command bar.</div>
+          </button>
+          <button data-ui="drawer" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-400">
+            <div class="font-display font-bold text-xs text-sky-300">Collapsible Drawer</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Full-screen mining; panel toggles on demand.</div>
+          </button>
+          <button data-ui="minimal" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-fuchsia-400">
+            <div class="font-display font-bold text-xs text-fuchsia-300">Minimalist</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Low-clutter translucent HUD over canvas.</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-[11px] font-display font-bold uppercase tracking-wider text-emerald-300">Quick Rig Actions</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-display font-bold">
+          <button id="menuActionSurface" class="game-btn bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/50 text-sky-200 py-2 px-3 rounded-xl">🛸 Recall Surface</button>
+          <button id="menuActionSell" class="game-btn bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/50 text-emerald-200 py-2 px-3 rounded-xl">💰 Sell Cargo</button>
+          <button id="menuActionReseed" class="game-btn bg-amber-600/25 hover:bg-amber-600/40 border border-amber-400/50 text-amber-200 py-2 px-3 rounded-xl">🎲 New Map Seed</button>
+          <button id="menuActionPanel" class="game-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 py-2 px-3 rounded-xl">📋 Toggle Panel</button>
+          <button id="menuActionSave" class="game-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 py-2 px-3 rounded-xl">💾 Save Game</button>
+          <button id="menuActionPatch" class="game-btn bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border border-fuchsia-400/50 text-fuchsia-200 py-2 px-3 rounded-xl">📜 Patch Notes</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 grid grid-cols-2 gap-2 text-[11px] font-mono-num">
+        <div><span class="text-slate-400">Drill DMG:</span> <strong id="menuStatDmg" class="text-amber-300">0</strong></div>
+        <div><span class="text-slate-400">Boss Scale:</span> <strong id="menuStatBossScale" class="text-rose-300">1.0x</strong></div>
+        <div><span class="text-slate-400">Map Seed:</span> <strong id="menuStatSeed" class="text-sky-300">0</strong></div>
+        <div><span class="text-slate-400">Relic Slots:</span> <strong id="menuStatRelics" class="text-emerald-300">0/2</strong></div>
+        <div><span class="text-slate-400">Mobs Slain:</span> <strong id="menuStatMobs" class="text-rose-300">0</strong></div>
+        <div><span class="text-slate-400">Prestiges:</span> <strong id="menuStatPrestige" class="text-fuchsia-300">0</strong></div>
+      </div>
+    </div>
+  </div>
+
   <!-- GIANT RADIAL SKILL TREE OVERLAY -->
   <div id="skillOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md flex flex-col">
-    <!-- Top Header -->
     <div class="px-4 py-2.5 bg-slate-900/95 border-b border-fuchsia-500/40 flex flex-wrap items-center justify-between gap-2 shadow-xl">
       <div class="flex items-center gap-3">
         <span class="text-xl">✦</span>
@@ -325,7 +428,6 @@
           <p class="text-[11px] text-slate-400 mt-0.5">Drag to pan · Scroll wheel to zoom · Click any node to upgrade</p>
         </div>
       </div>
-
       <div class="flex items-center gap-2 flex-wrap">
         <div class="bg-slate-950 border border-fuchsia-400/50 rounded-xl px-3 py-1.5 font-mono-num text-sm font-bold text-fuchsia-300">
           ✦ <span id="overlayCoresCount">0</span> Shards
@@ -342,24 +444,36 @@
       </div>
     </div>
 
-    <!-- Main Pannable/Zoomable Viewport -->
     <div id="skillTreeViewport" class="relative flex-1 overflow-hidden cursor-grab active:cursor-grabbing bg-[radial-gradient(circle_at_center,rgba(88,28,135,0.22),rgba(2,6,23,0.96)_65%)]">
-      <svg id="radialSkillSvg" class="w-full h-full block" viewBox="-720 -720 1440 1440">
+      <svg id="radialSkillSvg" class="w-full h-full block" viewBox="-780 -780 1560 1560">
         <g id="radialTreeTransform"></g>
       </svg>
-
-      <!-- Floating Node Inspector Card -->
       <div id="radialNodeInspector" class="absolute bottom-4 left-4 w-[290px] sm:w-[320px] bg-slate-900/95 backdrop-blur-xl border border-fuchsia-400/50 rounded-2xl p-4 shadow-2xl space-y-2.5">
         <div class="text-xs text-slate-400 italic">Click any node on the wheel to inspect &amp; unlock its bonuses.</div>
       </div>
-
-      <!-- Quadrant Legend -->
       <div class="pointer-events-none hidden md:flex absolute top-3 left-3 flex-col gap-1 text-[10px] font-display font-bold bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-2">
         <span class="text-amber-300">▲ NORTH: EXCAVATION</span>
-        <span class="text-rose-300">▶ EAST: DEMOLITION &amp; COMBAT</span>
+        <span class="text-rose-300">▶ EAST: COMBAT &amp; SWARM</span>
         <span class="text-emerald-300">▼ SOUTH: ECONOMY &amp; RELICS</span>
         <span class="text-sky-300">◀ WEST: AUTOMATION &amp; DRONES</span>
       </div>
+    </div>
+  </div>
+
+  <!-- PATCH NOTES MODAL -->
+  <div id="patchModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-fuchsia-950/60 border border-fuchsia-400/50 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="patchTitle" class="font-display font-bold text-lg text-fuchsia-200">What's New in v1.1.0</h3>
+          <p class="text-[10px] font-mono-num text-slate-400">Slopped by Bodie · Swarm Edition</p>
+        </div>
+        <span class="text-2xl">🚀</span>
+      </div>
+      <ul id="patchNotesList" class="text-xs text-slate-200 space-y-1.5 list-disc list-inside max-h-60 overflow-y-auto custom-scroll pr-1"></ul>
+      <button id="btnClosePatch" class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs shadow-lg">
+        GOT IT
+      </button>
     </div>
   </div>
 
@@ -381,15 +495,19 @@
   </div>
 
   <script>
-    /**
-     * SUBTERRANEAN DRILL — OVERDRIVE
-     * Features: Radial Pannable/Zoomable Skill Tree (29 nodes), Adjacency Mining,
-     * Buffed Prestige Drones, Multi-Tile Cavern Bosses, Detailed Evolving Drill Rig.
-     */
+    const GAME_VERSION = '1.1.0';
+    const REMOTE_VERSION_URL = 'https://raw.githubusercontent.com/bodieeeee/TestSlop/main/version.json';
+    const DEFAULT_PATCH_NOTES = [
+      "Added SWARM MOBS that spawn & attack you after Prestiging (scale with Prestige & World!).",
+      "Prestiging now automatically warps you into the newly unlocked world and resets Drone levels.",
+      "Added a loading screen featuring 'Slopped by Bodie'.",
+      "Added 3 new Space Worlds (Luna Veil, Crimson Belt, Nebula X) with animated starfield/nebula backgrounds and unique ores.",
+      "Added an Ore Index to track discovered ores, sell prices, and mined totals (undiscovered ores are hidden with '?').",
+      "Reworked bosses: Boss HP now scales with your upgrades, maps use seeded RNG, and boss spawns are rare and random.",
+      "Rebuilt the Menu with UI Style presets (Industrial HUD, Collapsible Drawer, Minimalist) and quick rig actions.",
+      "Added a Graphics tab with Low/Balanced/High presets, DPR scale, and effect toggles, plus performance optimizations."
+    ];
 
-    // =========================================================================
-    // 1. WEB AUDIO SYNTH ENGINE
-    // =========================================================================
     class SoundEngine {
       constructor() { this.ctx = null; this.enabled = true; this.lastHit = 0; }
       unlock() {
@@ -448,27 +566,44 @@
       playBlocked() { this.playTone(110, 'square', 0.06, 0.03, 75); }
     }
 
-    // =========================================================================
-    // 2. CONSTANTS, WORLDS, DIGGER TIERS, RADIAL SKILL TREE (29 NODES)
-    // =========================================================================
     const TILE_SIZE = 44;
-    const WORLD_HALF_COLS = 24;
+    const WORLD_HALF_COLS = 28;
     const SURFACE_ROW = 2;
     const SAVE_KEY = 'subterranean_drill_overdrive_v2';
+
+    const GRAPHICS_PRESETS = {
+      low: {
+        preset: 'low', dprScale: 1, oreGlow: false, spaceBg: false,
+        particles: 40, popups: false, shake: false, fog: false
+      },
+      balanced: {
+        preset: 'balanced', dprScale: 1, oreGlow: false, spaceBg: true,
+        particles: 120, popups: true, shake: true, fog: true
+      },
+      high: {
+        preset: 'high', dprScale: 1.5, oreGlow: true, spaceBg: true,
+        particles: 260, popups: true, shake: true, fog: true
+      }
+    };
 
     const DIGGER_TIERS = [
       { tier: 0, name: 'Mk.I Prospector', footprint: 1, dmgMult: 1, color: '#eab308', accent: '#38bdf8', dark: '#a16207' },
       { tier: 1, name: 'Mk.II Twin-Bore', footprint: 2, dmgMult: 2, color: '#f59e0b', accent: '#22d3ee', dark: '#b45309' },
       { tier: 2, name: 'Mk.III Siege Rig', footprint: 3, dmgMult: 4, color: '#fb923c', accent: '#a855f7', dark: '#c2410c' },
       { tier: 3, name: 'Mk.IV Leviathan', footprint: 4, dmgMult: 8, color: '#f43f5e', accent: '#38bdf8', dark: '#9f1239' },
-      { tier: 4, name: 'Mk.V Singularity', footprint: 5, dmgMult: 16, color: '#c084fc', accent: '#fde047', dark: '#7e22ce' }
+      { tier: 4, name: 'Mk.V Singularity', footprint: 5, dmgMult: 16, color: '#c084fc', accent: '#fde047', dark: '#7e22ce' },
+      { tier: 5, name: 'Mk.VI Eclipse', footprint: 5, dmgMult: 32, color: '#38bdf8', accent: '#f472b6', dark: '#0369a1' },
+      { tier: 6, name: 'Mk.VII Nova', footprint: 5, dmgMult: 64, color: '#fb7185', accent: '#fde047', dark: '#9f1239' },
+      { tier: 7, name: 'Mk.VIII Astral', footprint: 5, dmgMult: 128, color: '#34d399', accent: '#a855f7', dark: '#047857' },
+      { tier: 8, name: 'Mk.IX Overlord', footprint: 5, dmgMult: 256, color: '#f43f5e', accent: '#22d3ee', dark: '#881337' },
+      { tier: 9, name: 'Mk.X Apex', footprint: 5, dmgMult: 512, color: '#e879f9', accent: '#fde047', dark: '#86198f' }
     ];
 
     function getDiggerTierInfo(prestigeCount) {
       if (prestigeCount < DIGGER_TIERS.length) return DIGGER_TIERS[prestigeCount];
       return {
         tier: prestigeCount,
-        name: `Mk.${prestigeCount + 1} Singularity+`,
+        name: `Mk.${prestigeCount + 1} Apex+`,
         footprint: 5,
         dmgMult: Math.pow(2, prestigeCount),
         color: '#e879f9',
@@ -479,14 +614,15 @@
 
     const WORLDS = [
       {
-        id: 'terra', name: 'Terra Crust', short: 'TERRA', icon: '🌍', reqPrestige: 0, targetDepth: 30,
-        hardnessMult: 1.0, valueMult: 1.0, bgColor: '#09101a', airColor: '#0e1624', skyColor: '#0f1f36',
-        ambient: 'DUST', ambientColor: 'rgba(226, 232, 240, 0.16)',
-        boss: { name: 'STONE GOLEM', color: '#64748b', plate: '#334155', core: '#38bdf8', eye: '#fde047', hpBase: 900, dmg: 18, speed: 52 },
+        id: 'terra', name: 'Terra Crust', short: 'TERRA', icon: '🌍', reqPrestige: 0, targetDepth: 32,
+        hardnessMult: 1.2, valueMult: 1.0, bgColor: '#09101a', airColor: '#0e1624', skyColor: '#0f1f36',
+        spaceBg: false, ambient: 'DUST', ambientColor: 'rgba(226, 232, 240, 0.16)',
+        mob: { name: 'Rock Biter', color: '#94a3b8', eye: '#fb7185', hpBase: 140, dmg: 10, speed: 92 },
+        boss: { name: 'STONE GOLEM', color: '#64748b', plate: '#334155', core: '#38bdf8', eye: '#fde047', hpBase: 1100, dmg: 20, speed: 54 },
         strata: [
-          { id: 'dirt', name: 'Dirt', hp: 20, color: '#6b4423', dark: '#4e3018', value: 1, minDepth: 0 },
-          { id: 'clay', name: 'Clay', hp: 46, color: '#9a5233', dark: '#703a22', value: 2, minDepth: 7 },
-          { id: 'stone', name: 'Stone', hp: 100, color: '#526072', dark: '#364152', value: 4, minDepth: 16 }
+          { id: 'dirt', name: 'Dirt', hp: 22, color: '#6b4423', dark: '#4e3018', value: 1, minDepth: 0 },
+          { id: 'clay', name: 'Clay', hp: 52, color: '#9a5233', dark: '#703a22', value: 2, minDepth: 7 },
+          { id: 'stone', name: 'Stone', hp: 115, color: '#526072', dark: '#364152', value: 4, minDepth: 16 }
         ],
         ores: [
           { id: 'coal', name: 'Coal', color: '#1e293b', glow: '#64748b', value: 6, icon: '⬛', minDepth: 0, chance: 0.14 },
@@ -496,14 +632,15 @@
         ]
       },
       {
-        id: 'magma', name: 'Magma Core', short: 'MAGMA', icon: '🌋', reqPrestige: 1, targetDepth: 40,
-        hardnessMult: 2.6, valueMult: 3.4, bgColor: '#140808', airColor: '#210d0d', skyColor: '#2e100d',
-        ambient: 'EMBERS', ambientColor: 'rgba(251, 146, 60, 0.45)',
-        boss: { name: 'MAGMA COLOSSUS', color: '#991b1b', plate: '#450a0a', core: '#fb923c', eye: '#fef08a', hpBase: 2600, dmg: 26, speed: 58 },
+        id: 'magma', name: 'Magma Core', short: 'MAGMA', icon: '🌋', reqPrestige: 1, targetDepth: 42,
+        hardnessMult: 3.2, valueMult: 3.6, bgColor: '#140808', airColor: '#210d0d', skyColor: '#2e100d',
+        spaceBg: false, ambient: 'EMBERS', ambientColor: 'rgba(251, 146, 60, 0.45)',
+        mob: { name: 'Magma Beetle', color: '#ea580c', eye: '#fef08a', hpBase: 360, dmg: 16, speed: 108 },
+        boss: { name: 'MAGMA COLOSSUS', color: '#991b1b', plate: '#450a0a', core: '#fb923c', eye: '#fef08a', hpBase: 3200, dmg: 28, speed: 60 },
         strata: [
-          { id: 'basalt', name: 'Basalt', hp: 45, color: '#3d3535', dark: '#262020', value: 5, minDepth: 0 },
-          { id: 'obsidian', name: 'Obsidian', hp: 90, color: '#241a33', dark: '#130c1f', value: 10, minDepth: 10 },
-          { id: 'magmarock', name: 'Magma Stone', hp: 165, color: '#7f1d1d', dark: '#450a0a', value: 18, minDepth: 22 }
+          { id: 'basalt', name: 'Basalt', hp: 52, color: '#3d3535', dark: '#262020', value: 5, minDepth: 0 },
+          { id: 'obsidian', name: 'Obsidian', hp: 105, color: '#241a33', dark: '#130c1f', value: 10, minDepth: 10 },
+          { id: 'magmarock', name: 'Magma Stone', hp: 190, color: '#7f1d1d', dark: '#450a0a', value: 18, minDepth: 22 }
         ],
         ores: [
           { id: 'sulfur', name: 'Sulfur', color: '#ca8a04', glow: '#fde047', value: 50, icon: '🟨', minDepth: 1, chance: 0.20 },
@@ -512,14 +649,15 @@
         ]
       },
       {
-        id: 'cryo', name: 'Cryo Tundra', short: 'CRYO', icon: '❄️', reqPrestige: 2, targetDepth: 50,
-        hardnessMult: 6.5, valueMult: 9.5, bgColor: '#05101a', airColor: '#0a1c2e', skyColor: '#0f2c47',
-        ambient: 'SNOW', ambientColor: 'rgba(186, 230, 253, 0.45)',
-        boss: { name: 'GLACIER BEHEMOTH', color: '#0369a1', plate: '#0c4a6e', core: '#67e8f9', eye: '#ffffff', hpBase: 7200, dmg: 36, speed: 62 },
+        id: 'cryo', name: 'Cryo Tundra', short: 'CRYO', icon: '❄️', reqPrestige: 2, targetDepth: 52,
+        hardnessMult: 7.8, valueMult: 10.5, bgColor: '#05101a', airColor: '#0a1c2e', skyColor: '#0f2c47',
+        spaceBg: false, ambient: 'SNOW', ambientColor: 'rgba(186, 230, 253, 0.45)',
+        mob: { name: 'Frost Wasp', color: '#38bdf8', eye: '#ffffff', hpBase: 820, dmg: 22, speed: 122 },
+        boss: { name: 'GLACIER BEHEMOTH', color: '#0369a1', plate: '#0c4a6e', core: '#67e8f9', eye: '#ffffff', hpBase: 8600, dmg: 38, speed: 66 },
         strata: [
-          { id: 'permafrost', name: 'Permafrost', hp: 70, color: '#3f6278', dark: '#274252', value: 14, minDepth: 0 },
-          { id: 'ice', name: 'Glacial Ice', hp: 130, color: '#38bdf8', dark: '#0284c7', value: 26, minDepth: 12 },
-          { id: 'shale', name: 'Cryo-Shale', hp: 230, color: '#1e3a5f', dark: '#0f213a', value: 45, minDepth: 25 }
+          { id: 'permafrost', name: 'Permafrost', hp: 82, color: '#3f6278', dark: '#274252', value: 14, minDepth: 0 },
+          { id: 'ice', name: 'Glacial Ice', hp: 150, color: '#38bdf8', dark: '#0284c7', value: 26, minDepth: 12 },
+          { id: 'shale', name: 'Cryo-Shale', hp: 265, color: '#1e3a5f', dark: '#0f213a', value: 45, minDepth: 25 }
         ],
         ores: [
           { id: 'frostite', name: 'Frostite', color: '#06b6d4', glow: '#cffafe', value: 180, icon: '🧊', minDepth: 1, chance: 0.20 },
@@ -528,45 +666,78 @@
         ]
       },
       {
-        id: 'void', name: 'Void Abyss', short: 'VOID', icon: '🌌', reqPrestige: 3, targetDepth: 65,
-        hardnessMult: 16.0, valueMult: 28.0, bgColor: '#04020a', airColor: '#0a0516', skyColor: '#130829',
-        ambient: 'RIFT', ambientColor: 'rgba(192, 132, 252, 0.45)',
-        boss: { name: 'VOID LEVIATHAN', color: '#6b21a8', plate: '#2e1065', core: '#f472b6', eye: '#38bdf8', hpBase: 19000, dmg: 48, speed: 68 },
+        id: 'luna', name: 'Luna Veil', short: 'LUNA', icon: '🌙', reqPrestige: 3, targetDepth: 58,
+        hardnessMult: 13.5, valueMult: 20.0, bgColor: '#03050a', airColor: '#090d16', skyColor: '#02040a',
+        spaceBg: 'luna', lowGrav: true, ambient: 'STARS', ambientColor: 'rgba(226, 232, 240, 0.5)',
+        mob: { name: 'Lunar Crawler', color: '#cbd5e1', eye: '#38bdf8', hpBase: 1600, dmg: 28, speed: 128 },
+        boss: { name: 'LUNAR TITAN', color: '#64748b', plate: '#1e293b', core: '#38bdf8', eye: '#e0f2fe', hpBase: 15500, dmg: 45, speed: 70 },
         strata: [
-          { id: 'darkmatter', name: 'Dark Matter', hp: 110, color: '#1e1633', dark: '#0c081a', value: 38, minDepth: 0 },
-          { id: 'starstone', name: 'Starstone', hp: 210, color: '#312e81', dark: '#1e1b4b', value: 75, minDepth: 16 }
+          { id: 'regolith', name: 'Regolith', hp: 105, color: '#6b7280', dark: '#374151', value: 28, minDepth: 0 },
+          { id: 'lunarbasalt', name: 'Lunar Basalt', hp: 195, color: '#334155', dark: '#1e293b', value: 52, minDepth: 14 }
         ],
         ores: [
-          { id: 'aether', name: 'Aetherium', color: '#22d3ee', glow: '#a5f3fc', value: 650, icon: '✨', minDepth: 1, chance: 0.20 },
-          { id: 'singularity', name: 'Singularity', color: '#f472b6', glow: '#fbcfe8', value: 1600, icon: '🌀', minDepth: 18, chance: 0.10 }
+          { id: 'helium3', name: 'Helium-3', color: '#0ea5e9', glow: '#bae6fd', value: 420, icon: '🫧', minDepth: 1, chance: 0.19 },
+          { id: 'titanium', name: 'Titanium', color: '#cbd5e1', glow: '#f8fafc', value: 890, icon: '🔩', minDepth: 14, chance: 0.12 }
+        ]
+      },
+      {
+        id: 'asteroid', name: 'Crimson Belt', short: 'BELT', icon: '☄️', reqPrestige: 4, targetDepth: 65,
+        hardnessMult: 22.0, valueMult: 36.0, bgColor: '#08030a', airColor: '#120816', skyColor: '#090310',
+        spaceBg: 'asteroid', ambient: 'STARS', ambientColor: 'rgba(253, 186, 116, 0.45)',
+        mob: { name: 'Plasma Drone', color: '#f97316', eye: '#fef08a', hpBase: 2800, dmg: 34, speed: 136 },
+        boss: { name: 'ASTEROID WARDEN', color: '#7c2d12', plate: '#431407', core: '#f97316', eye: '#fde047', hpBase: 24500, dmg: 52, speed: 74 },
+        strata: [
+          { id: 'nickel', name: 'Iron-Nickel', hp: 135, color: '#57534e', dark: '#292524', value: 45, minDepth: 0 },
+          { id: 'crimsonrock', name: 'Crimson Rock', hp: 255, color: '#7f1d1d', dark: '#450a0a', value: 88, minDepth: 16 }
+        ],
+        ores: [
+          { id: 'iridium', name: 'Iridium', color: '#f59e0b', glow: '#fef08a', value: 980, icon: '🌟', minDepth: 1, chance: 0.18 },
+          { id: 'cobalt', name: 'Cobalt Crystal', color: '#3b82f6', glow: '#bfdbfe', value: 1900, icon: '🔷', minDepth: 16, chance: 0.11 }
+        ]
+      },
+      {
+        id: 'nebula', name: 'Nebula X', short: 'NEBULA', icon: '🌌', reqPrestige: 5, targetDepth: 75,
+        hardnessMult: 36.0, valueMult: 64.0, bgColor: '#04020a', airColor: '#0a0516', skyColor: '#070314',
+        spaceBg: 'nebula', ambient: 'RIFT', ambientColor: 'rgba(192, 132, 252, 0.5)',
+        mob: { name: 'Void Leech', color: '#c084fc', eye: '#f472b6', hpBase: 4800, dmg: 42, speed: 145 },
+        boss: { name: 'VOID LEVIATHAN', color: '#6b21a8', plate: '#2e1065', core: '#f472b6', eye: '#38bdf8', hpBase: 39000, dmg: 60, speed: 78 },
+        strata: [
+          { id: 'darkmatter', name: 'Dark Matter', hp: 170, color: '#1e1633', dark: '#0c081a', value: 78, minDepth: 0 },
+          { id: 'starstone', name: 'Starstone', hp: 310, color: '#312e81', dark: '#1e1b4b', value: 145, minDepth: 18 }
+        ],
+        ores: [
+          { id: 'aether', name: 'Aetherium', color: '#22d3ee', glow: '#a5f3fc', value: 1650, icon: '✨', minDepth: 1, chance: 0.18 },
+          { id: 'singularity', name: 'Singularity', color: '#f472b6', glow: '#fbcfe8', value: 3600, icon: '🌀', minDepth: 18, chance: 0.10 }
         ]
       }
     ];
 
     const UPGRADE_DEFS = [
-      { id: 'drillPower', name: 'Drill Power', icon: '⚡', desc: 'Base damage per drill tick.', baseCost: 15, costScale: 1.40, baseVal: 18, perLevel: 14, maxLevel: 80 },
-      { id: 'drillSpeed', name: 'Drill Speed', icon: '🔥', desc: 'Faster digging cadence.', baseCost: 25, costScale: 1.42, baseVal: 0.24, minVal: 0.045, stepDec: 0.018, isInterval: true, maxLevel: 25 },
-      { id: 'moveSpeed', name: 'Thruster Speed', icon: '🚀', desc: 'Rig movement speed.', baseCost: 30, costScale: 1.38, baseVal: 165, perLevel: 18, maxLevel: 30 },
-      { id: 'cargoCap', name: 'Cargo Bay', icon: '📦', desc: 'Store more ore before selling.', baseCost: 20, costScale: 1.35, baseVal: 20, perLevel: 14, maxLevel: 80 },
-      { id: 'hullHp', name: 'Armored Hull', icon: '🛡️', desc: 'Max HP against Cavern Bosses.', baseCost: 35, costScale: 1.42, baseVal: 120, perLevel: 40, maxLevel: 50 },
-      { id: 'headlamp', name: 'Headlamp Beam', icon: '🔦', desc: 'Lights up deep underground fog.', baseCost: 40, costScale: 1.44, baseVal: 210, perLevel: 40, maxLevel: 25 },
-      { id: 'heatShield', name: 'Cooling / Shield', icon: '❄️', desc: 'Reduces Magma lava heat buildup.', baseCost: 50, costScale: 1.45, baseVal: 0, perLevel: 12, maxLevel: 20 },
-      { id: 'oreValue', name: 'Ore Refiner', icon: '💰', desc: 'Increases sell value of all cargo.', baseCost: 40, costScale: 1.46, baseVal: 0, perLevel: 18, maxLevel: 50 }
+      { id: 'drillPower', name: 'Drill Power', icon: '⚡', desc: 'Base damage per drill tick.', baseCost: 15, costScale: 1.42, baseVal: 18, perLevel: 15, maxLevel: 150 },
+      { id: 'drillSpeed', name: 'Drill Speed', icon: '🔥', desc: 'Faster digging cadence.', baseCost: 25, costScale: 1.44, baseVal: 0.24, minVal: 0.038, stepDec: 0.015, isInterval: true, maxLevel: 35 },
+      { id: 'wideBore', name: 'Wide Bore Head', icon: '📐', desc: 'Adds extra AoE digging width on every swing.', baseCost: 180, costScale: 2.35, baseVal: 0, perLevel: 1, maxLevel: 4 },
+      { id: 'seismicPulse', name: 'Seismic Pulse', icon: '🌊', desc: 'Triggers a shockwave every few broken blocks.', baseCost: 260, costScale: 2.25, baseVal: 0, perLevel: 1, maxLevel: 8 },
+      { id: 'moveSpeed', name: 'Thruster Speed', icon: '🚀', desc: 'Rig movement speed.', baseCost: 30, costScale: 1.40, baseVal: 165, perLevel: 16, maxLevel: 45 },
+      { id: 'cargoCap', name: 'Cargo Bay', icon: '📦', desc: 'Store more ore before selling.', baseCost: 20, costScale: 1.36, baseVal: 20, perLevel: 16, maxLevel: 150 },
+      { id: 'hullHp', name: 'Armored Hull', icon: '🛡️', desc: 'Max HP against Mobs & Bosses.', baseCost: 35, costScale: 1.42, baseVal: 120, perLevel: 45, maxLevel: 100 },
+      { id: 'headlamp', name: 'Headlamp Beam', icon: '🔦', desc: 'Lights up deep underground fog.', baseCost: 40, costScale: 1.44, baseVal: 210, perLevel: 40, maxLevel: 35 },
+      { id: 'heatShield', name: 'Cooling / Shield', icon: '❄️', desc: 'Reduces Magma lava heat buildup.', baseCost: 50, costScale: 1.45, baseVal: 0, perLevel: 10, maxLevel: 30 },
+      { id: 'oreValue', name: 'Ore Refiner', icon: '💰', desc: 'Increases sell value of all cargo.', baseCost: 40, costScale: 1.46, baseVal: 0, perLevel: 20, maxLevel: 100 }
     ];
 
     const DRONE_UPGRADE_DEFS = [
-      { id: 'droneCount', name: 'Mining Drones', icon: '🤖', desc: 'Autonomous bots scaled with prestige & world hardness.', baseCost: 110, costScale: 2.05, baseVal: 0, perLevel: 1, maxLevel: 12 },
-      { id: 'droneSpeed', name: 'Drone Thrusters', icon: '💨', desc: 'Faster flight & laser mining cadence.', baseCost: 140, costScale: 1.52, baseVal: 100, perLevel: 24, maxLevel: 25 },
-      { id: 'dronePower', name: 'Drone Laser Power', icon: '🔆', desc: 'Base laser DMG (multiplied by Tier & World).', baseCost: 130, costScale: 1.50, baseVal: 22, perLevel: 16, maxLevel: 35 },
-      { id: 'droneAoE', name: 'Drone Splash Beam', icon: '✴️', desc: 'Drone lasers splash damage to neighboring blocks.', baseCost: 320, costScale: 2.1, baseVal: 0, perLevel: 1, maxLevel: 3 },
-      { id: 'conveyorLvl', name: 'Auto-Sell Conveyor', icon: '📡', desc: 'Beams cargo straight to surface automatically.', baseCost: 220, costScale: 1.72, baseVal: 0, perLevel: 1, maxLevel: 10 }
+      { id: 'droneCount', name: 'Mining Drones', icon: '🤖', desc: 'Autonomous bots (reset on Prestige!).', baseCost: 110, costScale: 2.08, baseVal: 0, perLevel: 1, maxLevel: 20 },
+      { id: 'droneSpeed', name: 'Drone Thrusters', icon: '💨', desc: 'Faster flight & laser cadence.', baseCost: 140, costScale: 1.54, baseVal: 100, perLevel: 22, maxLevel: 40 },
+      { id: 'dronePower', name: 'Drone Laser Power', icon: '🔆', desc: 'Laser DMG vs blocks, mobs & bosses.', baseCost: 130, costScale: 1.52, baseVal: 22, perLevel: 16, maxLevel: 60 },
+      { id: 'droneAoE', name: 'Drone Splash Beam', icon: '✴️', desc: 'Splash damage to nearby blocks/mobs.', baseCost: 320, costScale: 2.15, baseVal: 0, perLevel: 1, maxLevel: 5 },
+      { id: 'conveyorLvl', name: 'Auto-Sell Conveyor', icon: '📡', desc: 'Beams cargo to surface automatically.', baseCost: 220, costScale: 1.75, baseVal: 0, perLevel: 1, maxLevel: 15 }
     ];
 
     const RELIC_DEFS = [
       { id: 'molten_core', name: 'Molten Core', icon: '🔥', desc: '+25% Crit Chance & +50% Crit Damage.', color: 'text-orange-300' },
       { id: 'seismic_tune', name: 'Seismic Tuning', icon: '💥', desc: '+1 Seismic Blast Radius.', color: 'text-sky-300' },
       { id: 'drone_overclock', name: 'Drone Overclock', icon: '🤖', desc: '+40% Drone Speed & Offline Earnings.', color: 'text-purple-300' },
-      { id: 'vampiric_drill', name: 'Vampiric Drill', icon: '🩸', desc: 'Heals +20% HP on every Boss kill.', color: 'text-rose-300' },
+      { id: 'vampiric_drill', name: 'Vampiric Drill', icon: '🩸', desc: 'Heals +20% HP on Boss kill & +2 HP on Mob kill.', color: 'text-rose-300' },
       { id: 'magnetic_beam', name: 'Magnetic Beam', icon: '🧲', desc: '+40% Ore Value globally.', color: 'text-emerald-300' },
       { id: 'void_lantern', name: 'Void Lantern', icon: '🏮', desc: '+120px Headlamp Light Radius.', color: 'text-amber-300' }
     ];
@@ -577,53 +748,56 @@
     }
     const RADIAL_SKILLS = [
       { id: 'core_0', name: 'Rig Core', icon: '✦', branch: 'core', color: '#e879f9', maxLvl: 1, cost: 0, req: [], desc: 'Central power nexus for all radial upgrades.', x: 0, y: 0 },
+      { id: 'ex_pow', name: 'Tungsten Bit', icon: '⛏️', branch: 'excavation', color: '#fbbf24', maxLvl: 8, cost: 1, req: ['core_0'], desc: '+30% Mining Damage per level.', ...polar(155, -90) },
+      { id: 'ex_spd', name: 'Overdrive Motor', icon: '⚙️', branch: 'excavation', color: '#fbbf24', maxLvl: 6, cost: 1, req: ['ex_pow'], desc: '+15% Drill Speed per level.', ...polar(275, -112) },
+      { id: 'ex_pierce', name: 'Hardness Pierce', icon: '🔩', branch: 'excavation', color: '#fbbf24', maxLvl: 6, cost: 2, req: ['ex_pow'], desc: '+22% Damage vs deep/hard strata per level.', ...polar(275, -68) },
+      { id: 'ex_crit', name: 'Weakpoint Scan', icon: '🎯', branch: 'excavation', color: '#fbbf24', maxLvl: 5, cost: 2, req: ['ex_spd'], desc: '+10% Crit Chance per level.', ...polar(400, -124) },
+      { id: 'ex_cleave', name: 'Splash Drill', icon: '⚔️', branch: 'excavation', color: '#fbbf24', maxLvl: 5, cost: 2, req: ['ex_pierce'], desc: 'Hits splash +25% DMG to neighbor tiles per level.', ...polar(400, -56) },
+      { id: 'ex_critdmg', name: 'Diamond Edge', icon: '💎', branch: 'excavation', color: '#fbbf24', maxLvl: 5, cost: 3, req: ['ex_crit'], desc: '+60% Crit Damage multiplier per level.', ...polar(520, -114) },
+      { id: 'ex_range', name: 'Reach Hydraulic', icon: '🦾', branch: 'excavation', color: '#fbbf24', maxLvl: 3, cost: 3, req: ['ex_cleave'], desc: '+1 Click-mine adjacency reach per level.', ...polar(520, -66) },
+      { id: 'ex_vein', name: 'Vein Sense', icon: '🌟', branch: 'excavation', color: '#fbbf24', maxLvl: 4, cost: 4, req: ['ex_critdmg'], desc: '+15% chance for double ore drops per level.', ...polar(640, -102) },
+      { id: 'ex_chain', name: 'Chain Detonate', icon: '🧨', branch: 'excavation', color: '#fbbf24', maxLvl: 3, cost: 4, req: ['ex_range'], desc: '+10% chance broken ore triggers a mini-blast.', ...polar(640, -78) },
 
-      { id: 'ex_pow', name: 'Tungsten Bit', icon: '⛏️', branch: 'excavation', color: '#fbbf24', maxLvl: 5, cost: 1, req: ['core_0'], desc: '+30% Mining Damage per level.', ...polar(155, -90) },
-      { id: 'ex_spd', name: 'Overdrive Motor', icon: '⚙️', branch: 'excavation', color: '#fbbf24', maxLvl: 4, cost: 1, req: ['ex_pow'], desc: '+15% Drill Speed per level.', ...polar(275, -112) },
-      { id: 'ex_pierce', name: 'Hardness Pierce', icon: '🔩', branch: 'excavation', color: '#fbbf24', maxLvl: 4, cost: 2, req: ['ex_pow'], desc: '+22% Damage vs deep/hard strata per level.', ...polar(275, -68) },
-      { id: 'ex_crit', name: 'Weakpoint Scan', icon: '🎯', branch: 'excavation', color: '#fbbf24', maxLvl: 4, cost: 2, req: ['ex_spd'], desc: '+10% Crit Chance per level.', ...polar(400, -124) },
-      { id: 'ex_cleave', name: 'Splash Drill', icon: '⚔️', branch: 'excavation', color: '#fbbf24', maxLvl: 3, cost: 2, req: ['ex_pierce'], desc: 'Hits splash +25% DMG to neighbor tiles per level.', ...polar(400, -56) },
-      { id: 'ex_critdmg', name: 'Diamond Edge', icon: '💎', branch: 'excavation', color: '#fbbf24', maxLvl: 3, cost: 3, req: ['ex_crit'], desc: '+60% Crit Damage multiplier per level.', ...polar(520, -114) },
-      { id: 'ex_range', name: 'Reach Hydraulic', icon: '🦾', branch: 'excavation', color: '#fbbf24', maxLvl: 2, cost: 3, req: ['ex_cleave'], desc: '+1 Click-mine adjacency reach per level.', ...polar(520, -66) },
+      { id: 'dm_rad', name: 'Wide Bore', icon: '💥', branch: 'combat', color: '#fb7185', maxLvl: 4, cost: 1, req: ['core_0'], desc: '+1 Seismic Blast radius per level.', ...polar(155, 0) },
+      { id: 'dm_cd', name: 'Fast Capacitor', icon: '⏱️', branch: 'combat', color: '#fb7185', maxLvl: 6, cost: 1, req: ['dm_rad'], desc: '-12% Blast & Laser cooldown per level.', ...polar(275, -22) },
+      { id: 'dm_armor', name: 'Titanium Hull', icon: '🛡️', branch: 'combat', color: '#fb7185', maxLvl: 6, cost: 2, req: ['dm_rad'], desc: '+30% Max HP & -10% Enemy DMG taken per level.', ...polar(275, 22) },
+      { id: 'dm_bdmg', name: 'Shockwave Amp', icon: '🌋', branch: 'combat', color: '#fb7185', maxLvl: 5, cost: 2, req: ['dm_cd'], desc: '+45% Seismic Blast damage per level.', ...polar(400, -30) },
+      { id: 'dm_boss', name: 'Boss Slayer', icon: '👑', branch: 'combat', color: '#fb7185', maxLvl: 6, cost: 2, req: ['dm_armor'], desc: '+35% Damage to Bosses & Swarm Mobs.', ...polar(400, 30) },
+      { id: 'dm_laser', name: 'Twin Plasma', icon: '⚡', branch: 'combat', color: '#fb7185', maxLvl: 5, cost: 3, req: ['dm_bdmg'], desc: '+45% Plasma Laser DMG & wider beam.', ...polar(520, -20) },
+      { id: 'dm_regen', name: 'Nano Repair', icon: '💚', branch: 'combat', color: '#fb7185', maxLvl: 5, cost: 3, req: ['dm_boss'], desc: 'Passively repairs +5 HP/sec underground.', ...polar(520, 20) },
+      { id: 'dm_swarm', name: 'Swarm Breaker', icon: '🗡️', branch: 'combat', color: '#fb7185', maxLvl: 4, cost: 4, req: ['dm_laser'], desc: '+40% bonus DMG against Swarm Mobs.', ...polar(640, -12) },
+      { id: 'dm_bounty', name: 'Bounty Hunter', icon: '💀', branch: 'combat', color: '#fb7185', maxLvl: 4, cost: 4, req: ['dm_regen'], desc: '+50% Cash & Shard drops from Mobs/Bosses.', ...polar(640, 12) },
 
-      { id: 'dm_rad', name: 'Wide Bore', icon: '💥', branch: 'combat', color: '#fb7185', maxLvl: 2, cost: 1, req: ['core_0'], desc: '+1 Seismic Blast radius per level.', ...polar(155, 0) },
-      { id: 'dm_cd', name: 'Fast Capacitor', icon: '⏱️', branch: 'combat', color: '#fb7185', maxLvl: 4, cost: 1, req: ['dm_rad'], desc: '-12% Blast & Laser cooldown per level.', ...polar(275, -22) },
-      { id: 'dm_armor', name: 'Titanium Hull', icon: '🛡️', branch: 'combat', color: '#fb7185', maxLvl: 4, cost: 2, req: ['dm_rad'], desc: '+30% Max HP & -10% Boss DMG taken per level.', ...polar(275, 22) },
-      { id: 'dm_bdmg', name: 'Shockwave Amp', icon: '🌋', branch: 'combat', color: '#fb7185', maxLvl: 3, cost: 2, req: ['dm_cd'], desc: '+45% Seismic Blast damage per level.', ...polar(400, -30) },
-      { id: 'dm_boss', name: 'Boss Slayer', icon: '👑', branch: 'combat', color: '#fb7185', maxLvl: 4, cost: 2, req: ['dm_armor'], desc: '+35% Damage to Cavern Bosses per level.', ...polar(400, 30) },
-      { id: 'dm_laser', name: 'Twin Plasma', icon: '⚡', branch: 'combat', color: '#fb7185', maxLvl: 3, cost: 3, req: ['dm_bdmg'], desc: '+45% Plasma Laser DMG & wider beam.', ...polar(520, -20) },
-      { id: 'dm_regen', name: 'Nano Repair', icon: '💚', branch: 'combat', color: '#fb7185', maxLvl: 3, cost: 3, req: ['dm_boss'], desc: 'Passively repairs +4 HP/sec underground.', ...polar(520, 20) },
+      { id: 'ec_val', name: 'Ore Refinery', icon: '💰', branch: 'economy', color: '#34d399', maxLvl: 8, cost: 1, req: ['core_0'], desc: '+25% sell value of all cargo per level.', ...polar(155, 90) },
+      { id: 'ec_cargo', name: 'Deep Hold', icon: '📦', branch: 'economy', color: '#34d399', maxLvl: 6, cost: 1, req: ['ec_val'], desc: '+25% Cargo Capacity per level.', ...polar(275, 68) },
+      { id: 'ec_luck', name: 'Lucky Vein', icon: '🍀', branch: 'economy', color: '#34d399', maxLvl: 6, cost: 2, req: ['ec_val'], desc: '+25% rare ore & chest spawn chance per level.', ...polar(275, 112) },
+      { id: 'ec_combo', name: 'Combo Mastery', icon: '🔥', branch: 'economy', color: '#34d399', maxLvl: 5, cost: 2, req: ['ec_cargo'], desc: '+1.5x max Combo multiplier cap per level.', ...polar(400, 58) },
+      { id: 'ec_relic', name: 'Relic Hunter', icon: '🏺', branch: 'economy', color: '#34d399', maxLvl: 4, cost: 2, req: ['ec_luck'], desc: '+4% Relic drop chance from chests & bosses.', ...polar(400, 122) },
+      { id: 'ec_shard', name: 'Shard Echo', icon: '✦', branch: 'economy', color: '#34d399', maxLvl: 6, cost: 3, req: ['ec_combo'], desc: '+25% Core Shards earned on Prestige.', ...polar(520, 70) },
+      { id: 'ec_slot', name: 'Relic Belt+', icon: '💍', branch: 'economy', color: '#34d399', maxLvl: 3, cost: 3, req: ['ec_relic'], desc: '+1 Relic equip slot per level.', ...polar(520, 110) },
+      { id: 'ec_surge', name: 'Refinery Surge', icon: '🏦', branch: 'economy', color: '#34d399', maxLvl: 3, cost: 4, req: ['ec_shard'], desc: '+25% bonus cash when selling full cargo.', ...polar(640, 82) },
 
-      { id: 'ec_val', name: 'Ore Refinery', icon: '💰', branch: 'economy', color: '#34d399', maxLvl: 5, cost: 1, req: ['core_0'], desc: '+25% sell value of all cargo per level.', ...polar(155, 90) },
-      { id: 'ec_cargo', name: 'Deep Hold', icon: '📦', branch: 'economy', color: '#34d399', maxLvl: 4, cost: 1, req: ['ec_val'], desc: '+25% Cargo Capacity per level.', ...polar(275, 68) },
-      { id: 'ec_luck', name: 'Lucky Vein', icon: '🍀', branch: 'economy', color: '#34d399', maxLvl: 4, cost: 2, req: ['ec_val'], desc: '+25% rare ore & chest spawn chance per level.', ...polar(275, 112) },
-      { id: 'ec_combo', name: 'Combo Mastery', icon: '🔥', branch: 'economy', color: '#34d399', maxLvl: 3, cost: 2, req: ['ec_cargo'], desc: '+1.5x max Combo multiplier cap per level.', ...polar(400, 58) },
-      { id: 'ec_relic', name: 'Relic Hunter', icon: '🏺', branch: 'economy', color: '#34d399', maxLvl: 3, cost: 2, req: ['ec_luck'], desc: '+15% Relic drop chance from chests & bosses.', ...polar(400, 122) },
-      { id: 'ec_shard', name: 'Shard Echo', icon: '✦', branch: 'economy', color: '#34d399', maxLvl: 4, cost: 3, req: ['ec_combo'], desc: '+25% Core Shards earned on Prestige.', ...polar(520, 70) },
-      { id: 'ec_slot', name: 'Relic Belt+', icon: '💍', branch: 'economy', color: '#34d399', maxLvl: 2, cost: 3, req: ['ec_relic'], desc: '+1 Relic equip slot per level.', ...polar(520, 110) },
-
-      { id: 'au_dmg', name: 'AI Targeting', icon: '🤖', branch: 'automation', color: '#38bdf8', maxLvl: 5, cost: 1, req: ['core_0'], desc: '+35% Drone laser damage per level.', ...polar(155, 180) },
-      { id: 'au_spd', name: 'Servo Thrust', icon: '💨', branch: 'automation', color: '#38bdf8', maxLvl: 4, cost: 1, req: ['au_dmg'], desc: '+20% Drone flight & fire speed per level.', ...polar(275, 158) },
-      { id: 'au_conv', name: 'Auto-Beam', icon: '📡', branch: 'automation', color: '#38bdf8', maxLvl: 3, cost: 2, req: ['au_dmg'], desc: 'Unlocks & speeds up Auto-Sell Conveyor Beam.', ...polar(275, 202) },
-      { id: 'au_bot', name: 'Drone Bay+', icon: '🛰️', branch: 'automation', color: '#38bdf8', maxLvl: 3, cost: 2, req: ['au_spd'], desc: '+1 free permanent Mining Drone per level.', ...polar(400, 150) },
-      { id: 'au_off', name: 'Sleep Protocol', icon: '🌙', branch: 'automation', color: '#38bdf8', maxLvl: 3, cost: 2, req: ['au_conv'], desc: '+45% Offline Earnings multiplier per level.', ...polar(400, 210) },
-      { id: 'au_aoe', name: 'Drone Splash', icon: '✴️', branch: 'automation', color: '#38bdf8', maxLvl: 2, cost: 3, req: ['au_bot'], desc: 'Drones blast neighboring tiles automatically.', ...polar(520, 160) },
-      { id: 'au_boss', name: 'Sentinel AI', icon: '🎯', branch: 'automation', color: '#38bdf8', maxLvl: 2, cost: 3, req: ['au_off'], desc: '+50% Drone damage vs Cavern Bosses.', ...polar(520, 200) }
+      { id: 'au_dmg', name: 'AI Targeting', icon: '🤖', branch: 'automation', color: '#38bdf8', maxLvl: 8, cost: 1, req: ['core_0'], desc: '+35% Drone laser damage per level.', ...polar(155, 180) },
+      { id: 'au_spd', name: 'Servo Thrust', icon: '💨', branch: 'automation', color: '#38bdf8', maxLvl: 6, cost: 1, req: ['au_dmg'], desc: '+20% Drone flight & fire speed per level.', ...polar(275, 158) },
+      { id: 'au_conv', name: 'Auto-Beam', icon: '📡', branch: 'automation', color: '#38bdf8', maxLvl: 5, cost: 2, req: ['au_dmg'], desc: 'Unlocks & speeds up Auto-Sell Conveyor Beam.', ...polar(275, 202) },
+      { id: 'au_bot', name: 'Drone Bay+', icon: '🛰️', branch: 'automation', color: '#38bdf8', maxLvl: 5, cost: 2, req: ['au_spd'], desc: '+1 free permanent Mining Drone per level.', ...polar(400, 150) },
+      { id: 'au_off', name: 'Sleep Protocol', icon: '🌙', branch: 'automation', color: '#38bdf8', maxLvl: 5, cost: 2, req: ['au_conv'], desc: '+45% Offline Earnings multiplier per level.', ...polar(400, 210) },
+      { id: 'au_aoe', name: 'Drone Splash', icon: '✴️', branch: 'automation', color: '#38bdf8', maxLvl: 4, cost: 3, req: ['au_bot'], desc: 'Drones blast neighboring tiles automatically.', ...polar(520, 160) },
+      { id: 'au_boss', name: 'Sentinel AI', icon: '🎯', branch: 'automation', color: '#38bdf8', maxLvl: 4, cost: 3, req: ['au_off'], desc: '+50% Drone damage vs Mobs & Bosses.', ...polar(520, 200) },
+      { id: 'au_guard', name: 'Guard Protocol', icon: '🛡️', branch: 'automation', color: '#38bdf8', maxLvl: 3, cost: 4, req: ['au_boss'], desc: 'Drones prioritize Swarm Mobs near you.', ...polar(640, 180) }
     ];
 
     const QUEST_TEMPLATES = [
       { id: 'q_ores', title: 'Ore Harvester', metric: 'oresMined', target: 40, cashReward: 250, shardReward: 1, icon: '🪨' },
-      { id: 'q_boss', title: 'Boss Slayer', metric: 'bossesKilled', target: 1, cashReward: 900, shardReward: 3, icon: '👑' },
+      { id: 'q_mobs', title: 'Swarm Exterminator', metric: 'mobsKilled', target: 10, cashReward: 500, shardReward: 2, icon: '👾' },
+      { id: 'q_boss', title: 'Boss Slayer', metric: 'bossesKilled', target: 1, cashReward: 950, shardReward: 3, icon: '👑' },
       { id: 'q_depth', title: 'Deep Explorer', metric: 'bestDepthEver', target: 25, cashReward: 350, shardReward: 2, icon: '📏' },
       { id: 'q_combo', title: 'Combo Maniac', metric: 'bestCombo', target: 15, cashReward: 500, shardReward: 2, icon: '🔥' }
     ];
 
-    // =========================================================================
-    // 3. STATE & HELPERS
-    // =========================================================================
     function createInitialState() {
       const levels = {};
-      UPGRADE_DEFS.forEach((u) => { levels[u.id] = 1; });
+      UPGRADE_DEFS.forEach((u) => { levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse') ? 0 : 1; });
       const droneLevels = {};
       DRONE_UPGRADE_DEFS.forEach((u) => {
         droneLevels[u.id] = (u.id === 'droneCount' || u.id === 'conveyorLvl' || u.id === 'droneAoE') ? 0 : 1;
@@ -633,7 +807,11 @@
         cores: 0,
         prestigeCount: 0,
         worldId: 'terra',
-        maxDepthByWorld: { terra: 0, magma: 0, cryo: 0, void: 0 },
+        mapSeed: Math.floor(Math.random() * 999999) + 1,
+        uiMode: 'industrial',
+        graphics: { ...GRAPHICS_PRESETS.balanced },
+        maxDepthByWorld: { terra: 0, magma: 0, cryo: 0, luna: 0, asteroid: 0, nebula: 0 },
+        discoveredOres: {},
         skillLevels: { core_0: 1 },
         relicsOwned: [],
         relicsEquipped: [],
@@ -641,7 +819,7 @@
         droneLevels,
         conveyorEnabled: true,
         cargo: {},
-        stats: { oresMined: 0, bossesKilled: 0, bestDepthEver: 0, bestCombo: 1 },
+        stats: { oresMined: 0, mobsKilled: 0, bossesKilled: 0, bestDepthEver: 0, bestCombo: 1 },
         claimedQuests: {},
         player: {
           x: 0,
@@ -659,6 +837,7 @@
           blastCharge: 1.0,
           laserCharge: 1.0,
           conveyorTimer: 0,
+          blocksBrokenSincePulse: 0,
           targetTile: null
         },
         buffs: { overdrive: 0, infLaser: 0, goldRush: 0 },
@@ -669,24 +848,31 @@
     let state = createInitialState();
     const tiles = new Map();
     const bosses = [];
+    const mobs = [];
     const drones = [];
     const particles = [];
     const popups = [];
     const shockwaves = [];
     const laserBeams = [];
     const ambientParticles = [];
+    const spaceStars = Array.from({ length: 75 }, () => ({ x: Math.random(), y: Math.random(), r: 0.7 + Math.random() * 1.6, tw: Math.random() * 6.28 }));
     const sound = new SoundEngine();
 
+    let bgCacheCanvas = null;
+    let bgCacheKey = '';
     let combo = { count: 0, mult: 1.0, timer: 0 };
     let camera = { x: 0, y: 0, shake: 0 };
     let hitStopTimer = 0;
+    let mobSpawnTimer = 3.5;
+    let drawerDirty = true;
     const keysDown = new Set();
     const touchDirs = { up: false, down: false, left: false, right: false };
     let hoverTile = null;
     let pointerDown = false;
     let selectedSkillId = 'core_0';
     let pendingOfflineReward = null;
-    const spawnedBossDepths = new Set();
+    const checkedBossBuckets = new Set();
+    let loadedPatchNotes = DEFAULT_PATCH_NOTES.slice();
 
     function skLvl(id) { return state.skillLevels[id] || 0; }
     function getCurrentWorld() { return WORLDS.find((w) => w.id === state.worldId) || WORLDS[0]; }
@@ -695,10 +881,11 @@
     function getUpgradeCost(def, lvl) { return Math.floor(def.baseCost * Math.pow(def.costScale, Math.max(0, lvl))); }
     function getStatValue(id) {
       const def = UPGRADE_DEFS.find((u) => u.id === id);
-      const lvl = state.levels[id] || 1;
+      const lvl = state.levels[id] ?? 0;
       if (!def) return 0;
-      if (def.isInterval) return Math.max(def.minVal, Number((def.baseVal - (lvl - 1) * def.stepDec).toFixed(3)));
-      return def.baseVal + (lvl - 1) * def.perLevel;
+      if (def.isInterval) return Math.max(def.minVal, Number((def.baseVal - Math.max(0, lvl - 1) * def.stepDec).toFixed(3)));
+      if (id === 'wideBore' || id === 'seismicPulse') return lvl;
+      return def.baseVal + Math.max(0, lvl - 1) * def.perLevel;
     }
     function getDroneStat(id) {
       const def = DRONE_UPGRADE_DEFS.find((u) => u.id === id);
@@ -714,6 +901,13 @@
     function getRigTier() { return getDiggerTierInfo(state.prestigeCount); }
     function getPrestigeMult() { return Number((1 + state.prestigeCount * 0.55 + state.cores * 0.15).toFixed(2)); }
 
+    function getBossHpScale() {
+      const dp = state.levels.drillPower || 1;
+      const wb = state.levels.wideBore || 0;
+      const rel = state.relicsEquipped.length;
+      return Number((1 + dp * 0.25 + wb * 0.35 + skLvl('ex_pow') * 0.2 + skLvl('dm_boss') * 0.18 + rel * 0.18).toFixed(2));
+    }
+
     function getDrillDamage() {
       let dmg = getStatValue('drillPower') * getRigTier().dmgMult * getPrestigeMult();
       dmg *= (1 + skLvl('ex_pow') * 0.30 + skLvl('ex_pierce') * 0.22);
@@ -722,7 +916,7 @@
     }
     function getDroneDamage() {
       const w = getCurrentWorld();
-      let dmg = getDroneStat('dronePower') * getRigTier().dmgMult * getPrestigeMult() * Math.pow(w.hardnessMult, 0.72);
+      let dmg = getDroneStat('dronePower') * getRigTier().dmgMult * getPrestigeMult() * Math.pow(w.hardnessMult, 0.68);
       dmg *= (1 + skLvl('au_dmg') * 0.35);
       return Math.max(12, Math.round(dmg));
     }
@@ -754,6 +948,9 @@
       for (const [k, cnt] of Object.entries(state.cargo)) {
         if (cnt > 0) sum += Math.round(getItemInfo(k).baseVal * cnt * mult);
       }
+      if (getCargoUsed() >= getCargoCapacity() && skLvl('ec_surge') > 0) {
+        sum = Math.round(sum * (1 + skLvl('ec_surge') * 0.25));
+      }
       return sum;
     }
     function getPrestigeGain() {
@@ -766,9 +963,39 @@
       return gain;
     }
 
-    // =========================================================================
-    // 4. PROCEDURAL SPRITE CACHE & WORLD GENERATION
-    // =========================================================================
+    function applyUiMode(mode) {
+      state.uiMode = mode || 'industrial';
+      document.body.classList.remove('ui-industrial', 'ui-drawer-mode', 'ui-minimal');
+      const drawer = document.getElementById('sideDrawer');
+      drawer.classList.remove('drawer-hidden', 'force-open');
+      if (state.uiMode === 'drawer') document.body.classList.add('ui-drawer-mode');
+      else if (state.uiMode === 'minimal') document.body.classList.add('ui-minimal');
+      else document.body.classList.add('ui-industrial');
+      document.querySelectorAll('.ui-style-btn').forEach((b) => {
+        const active = b.getAttribute('data-ui') === state.uiMode;
+        b.classList.toggle('ring-2', active);
+        b.classList.toggle('ring-amber-400', active);
+      });
+      resizeCanvas();
+    }
+
+    function toggleDrawerPanel() {
+      const drawer = document.getElementById('sideDrawer');
+      if (state.uiMode === 'drawer') drawer.classList.toggle('force-open');
+      else drawer.classList.toggle('drawer-hidden');
+      resizeCanvas();
+      drawerDirty = true;
+    }
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
     const spriteCache = new Map();
     function seededRand(seed) {
       let s = Math.abs(seed % 2147483647) || 1;
@@ -803,13 +1030,13 @@
       spriteCache.set(k, c); return c;
     }
     function hash2D(c, r, seed = 0) {
-      const n = Math.sin((c + seed) * 127.1 + (r - seed) * 311.7) * 43758.5453123;
+      const n = Math.sin((c + seed * 0.017) * 127.1 + (r - seed * 0.031) * 311.7) * 43758.5453123;
       return n - Math.floor(n);
     }
 
     function generateTile(col, row) {
       const w = getCurrentWorld();
-      const seed = WORLDS.indexOf(w) * 191;
+      const seed = WORLDS.indexOf(w) * 191 + (state.mapSeed || 1);
 
       if (Math.abs(col) > WORLD_HALF_COLS) {
         return { col, row, type: 'solid', strata: w.strata[w.strata.length - 1], hp: 999999, maxHp: 999999, unbreakable: true, hitFlash: 0 };
@@ -823,21 +1050,16 @@
       const depthM = row - SURFACE_ROW;
       const r = hash2D(col, row, seed);
 
-      if (depthM >= 14 && depthM % 15 >= 0 && depthM % 15 <= 2 && Math.abs(col) <= 2) {
-        return { col, row, type: 'air', hitFlash: 0 };
-      }
-
-      if (depthM >= 5 && r < 0.013 && Math.abs(col) > 2) {
+      if (depthM >= 5 && r < 0.011 && Math.abs(col) > 2) {
         return { col, row, type: 'chest', hp: 1, maxHp: 1, hitFlash: 0 };
       }
-
-      if (depthM >= 6 && r < 0.04 && Math.abs(col) > 2) {
+      if (depthM >= 6 && r < 0.048 && Math.abs(col) > 2) {
         return { col, row, type: 'air', hitFlash: 0 };
       }
 
       let hazard = null;
-      if (w.id === 'magma' && depthM >= 4 && hash2D(col + 17, row + 9, seed) < 0.08) hazard = 'lava';
-      if (w.id === 'cryo' && depthM >= 4 && hash2D(col - 13, row + 7, seed) < 0.12) hazard = 'ice';
+      if (w.id === 'magma' && depthM >= 4 && hash2D(col + 17, row + 9, seed) < 0.09) hazard = 'lava';
+      if (w.id === 'cryo' && depthM >= 4 && hash2D(col - 13, row + 7, seed) < 0.13) hazard = 'ice';
 
       const eligS = w.strata.filter((s) => depthM >= s.minDepth);
       const strata = eligS[Math.min(eligS.length - 1, Math.floor(r * eligS.length))] || w.strata[0];
@@ -849,7 +1071,7 @@
         if (depthM >= w.ores[i].minDepth && oreRoll < w.ores[i].chance * luck) { ore = w.ores[i]; break; }
       }
 
-      const hp = Math.round(strata.hp * w.hardnessMult * (1 + depthM * 0.04) * (ore ? 1.25 : 1));
+      const hp = Math.round(strata.hp * w.hardnessMult * (1 + depthM * 0.065) * (ore ? 1.28 : 1));
       return { col, row, type: 'solid', strata, ore, hazard, hp, maxHp: hp, unbreakable: false, hitFlash: 0 };
     }
 
@@ -870,47 +1092,83 @@
     }
 
     function maybeSpawnBossAtDepth(depthM) {
-      if (depthM < 12) return;
-      const bucket = Math.floor((depthM + 2) / 15);
-      const spawnKey = `${state.worldId}_${bucket}`;
-      if (bucket < 1 || spawnedBossDepths.has(spawnKey)) return;
-      spawnedBossDepths.add(spawnKey);
+      if (depthM < 14 || bosses.length >= 2) return;
+      const bucket = Math.floor(depthM / 12);
+      const key = `${state.worldId}_${state.mapSeed}_${bucket}`;
+      if (checkedBossBuckets.has(key)) return;
+      checkedBossBuckets.add(key);
+
+      const rng = mulberry32(state.mapSeed + bucket * 997 + WORLDS.indexOf(getCurrentWorld()) * 131);
+      if (rng() > 0.28) return;
 
       const w = getCurrentWorld();
-      const row = SURFACE_ROW + bucket * 15;
-      const hp = Math.round(w.boss.hpBase * (1 + bucket * 0.45));
+      const side = rng() < 0.5 ? -1 : 1;
+      const col = Math.floor(state.player.x / TILE_SIZE) + side * (6 + Math.floor(rng() * 8));
+      const row = SURFACE_ROW + depthM + 4 + Math.floor(rng() * 4);
+      const scale = getBossHpScale();
+      const hp = Math.round(w.boss.hpBase * (1 + bucket * 0.32) * scale);
       bosses.push({
-        x: 0,
+        x: col * TILE_SIZE,
         y: row * TILE_SIZE,
         vx: 0, vy: 0,
         hp, maxHp: hp,
-        dmg: Math.round(w.boss.dmg * (1 + bucket * 0.2)),
+        dmg: Math.round(w.boss.dmg * (1 + bucket * 0.22)),
         speed: w.boss.speed,
         name: w.boss.name,
         color: w.boss.color,
         plate: w.boss.plate,
         core: w.boss.core,
         eye: w.boss.eye,
-        stompTimer: 3.0,
+        stompTimer: 2.8,
         telegraphTimer: 0,
         hitFlash: 0,
         pulse: 0
       });
-      showToast(`👑 ${w.boss.name} awakens below!`, 3500);
+      showToast(`👑 Rare Boss: ${w.boss.name} (${scale}x HP)!`, 3600);
     }
 
-    // =========================================================================
-    // 5. VFX, POPUPS & COMBO
-    // =========================================================================
+    function spawnSwarmMob() {
+      if (state.prestigeCount < 1) return;
+      const maxMobs = Math.min(18, 3 + state.prestigeCount * 2);
+      if (mobs.length >= maxMobs) return;
+      const depthM = Math.max(0, Math.floor(state.player.y / TILE_SIZE) - SURFACE_ROW);
+      if (depthM < 3) return;
+
+      const w = getCurrentWorld();
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 230 + Math.random() * 140;
+      const hp = Math.round(w.mob.hpBase * (1 + state.prestigeCount * 0.38) * (1 + depthM * 0.04));
+      mobs.push({
+        x: state.player.x + Math.cos(angle) * dist,
+        y: Math.max((SURFACE_ROW + 1.5) * TILE_SIZE, state.player.y + Math.sin(angle) * dist),
+        hp, maxHp: hp,
+        dmg: Math.round(w.mob.dmg * (1 + state.prestigeCount * 0.2)),
+        speed: w.mob.speed + Math.random() * 18,
+        color: w.mob.color,
+        eye: w.mob.eye,
+        name: w.mob.name,
+        hitFlash: 0,
+        pulse: Math.random() * 6
+      });
+    }
+
     function spawnParticles(x, y, color, count = 7, speed = 110) {
+      const cap = state.graphics?.particles ?? 120;
       for (let i = 0; i < count; i++) {
+        if (particles.length >= cap) particles.shift();
         const a = Math.random() * Math.PI * 2;
         const s = (0.3 + Math.random() * 0.85) * speed;
         particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, size: 2 + Math.random() * 3.5, color, life: 0.35 + Math.random() * 0.3, maxLife: 0.65 });
       }
     }
     function addPopup(x, y, text, color = '#fde047', size = 12) {
+      if (state.graphics?.popups === false) return;
+      if (popups.length >= 40) popups.shift();
       popups.push({ x, y, vy: -46, text, color, size, life: 1.0, maxLife: 1.0 });
+    }
+    function addShockwave(sw) {
+      if (shockwaves.length >= 16) shockwaves.shift();
+      shockwaves.push(sw);
     }
     function showToast(msg, dur = 2600) {
       const b = document.getElementById('toastBanner');
@@ -927,14 +1185,11 @@
     }
     function initAmbient() {
       ambientParticles.length = 0;
-      for (let i = 0; i < 38; i++) {
+      for (let i = 0; i < 32; i++) {
         ambientParticles.push({ x: (Math.random() - 0.5) * 1400, y: (Math.random() - 0.5) * 900, vx: (Math.random() - 0.5) * 15, vy: 12 + Math.random() * 22, size: 1.5 + Math.random() * 2.5 });
       }
     }
 
-    // =========================================================================
-    // 6. MINING, CHESTS, BOSS COMBAT, ABILITIES
-    // =========================================================================
     function dropRandomRelic(x, y) {
       const unowned = RELIC_DEFS.filter((r) => !state.relicsOwned.includes(r.id));
       if (unowned.length === 0) return false;
@@ -943,7 +1198,8 @@
       if (state.relicsEquipped.length < getMaxRelicSlots()) state.relicsEquipped.push(pick.id);
       sound.playChest();
       addPopup(x, y - 22, `RELIC: ${pick.name}!`, '#fde047', 13);
-      showToast(`Found Relic: ${pick.icon} ${pick.name}!`, 3500);
+      showToast(`Found RARE Relic: ${pick.icon} ${pick.name}!`, 3800);
+      drawerDirty = true;
       return true;
     }
 
@@ -951,9 +1207,9 @@
       const cx = (tile.col + 0.5) * TILE_SIZE, cy = (tile.row + 0.5) * TILE_SIZE;
       tile.type = 'air';
       sound.playChest();
-      spawnParticles(cx, cy, '#fde047', 22, 190);
+      spawnParticles(cx, cy, '#fde047', 18, 190);
       camera.shake = Math.max(camera.shake, 6);
-      const relicChance = 0.25 + skLvl('ec_relic') * 0.15;
+      const relicChance = 0.04 + skLvl('ec_relic') * 0.04;
       if (Math.random() < relicChance && dropRandomRelic(cx, cy)) return;
       const roll = Math.random();
       if (roll < 0.45) {
@@ -963,7 +1219,28 @@
       } else if (roll < 0.65) { state.buffs.overdrive = 15; showToast('⚡ OVERDRIVE! 2x Drill Speed for 15s!'); }
       else if (roll < 0.82) { state.buffs.infLaser = 12; showToast('💥 INFINITE LASER for 12s!'); }
       else { state.buffs.goldRush = 15; showToast('💰 GOLD RUSH! 3x Ore Value for 15s!'); }
-      updateHUD();
+      drawerDirty = true;
+    }
+
+    function damageMob(m, dmg, isDrone = false) {
+      const mult = (1 + skLvl('dm_boss') * 0.35 + skLvl('dm_swarm') * 0.40 + (isDrone ? skLvl('au_boss') * 0.5 : 0));
+      const finalDmg = Math.round(dmg * mult);
+      m.hp -= finalDmg;
+      m.hitFlash = 0.09;
+      if (m.hp <= 0) {
+        state.stats.mobsKilled = (state.stats.mobsKilled || 0) + 1;
+        const bounty = 1 + skLvl('dm_bounty') * 0.5;
+        const cashR = Math.round((45 + state.prestigeCount * 28) * getValueMult() * 0.45 * bounty);
+        state.cash += cashR;
+        if (Math.random() < 0.14 * bounty) { state.cores += 1; addPopup(m.x, m.y - 24, `+1✦`, '#e879f9', 12); }
+        if (hasRelic('vampiric_drill')) state.player.hp = Math.min(getMaxHullHp(), state.player.hp + 2);
+        spawnParticles(m.x, m.y, m.color, 10, 120);
+        addPopup(m.x, m.y - 10, `+$${cashR.toLocaleString()}`, '#4ade80', 10);
+        sound.playTileBreak(false, 1, false);
+        drawerDirty = true;
+        return true;
+      }
+      return false;
     }
 
     function damageBoss(b, dmg, isDrone = false) {
@@ -974,19 +1251,21 @@
       addPopup(b.x + (Math.random() - 0.5) * 36, b.y - 38, `-${finalDmg}`, isDrone ? '#38bdf8' : '#fb7185', 13);
       if (b.hp <= 0) {
         state.stats.bossesKilled += 1;
-        const shardReward = Math.round((4 + WORLDS.indexOf(getCurrentWorld()) * 2) * (1 + skLvl('ec_shard') * 0.25));
-        const cashReward = Math.round(650 * getValueMult());
+        const bounty = 1 + skLvl('dm_bounty') * 0.5;
+        const shardReward = Math.round((4 + WORLDS.indexOf(getCurrentWorld()) * 2) * (1 + skLvl('ec_shard') * 0.25) * bounty);
+        const cashReward = Math.round(700 * getValueMult() * bounty);
         state.cores += shardReward;
         state.cash += cashReward;
         hitStopTimer = 0.09;
         camera.shake = Math.max(camera.shake, 16);
         sound.playBossDie();
-        shockwaves.push({ x: b.x, y: b.y, r: 16, maxR: 220, life: 0.55, maxLife: 0.55, color: b.core });
-        spawnParticles(b.x, b.y, b.core, 32, 220);
+        addShockwave({ x: b.x, y: b.y, r: 16, maxR: 220, life: 0.55, maxLife: 0.55, color: b.core });
+        spawnParticles(b.x, b.y, b.core, 28, 220);
         addPopup(b.x, b.y - 24, `BOSS DEFEATED! +${shardReward}✦`, '#e879f9', 15);
         showToast(`👑 ${b.name} destroyed! +$${cashReward.toLocaleString()} · +${shardReward}✦`, 4000);
         if (hasRelic('vampiric_drill')) state.player.hp = Math.min(getMaxHullHp(), state.player.hp + Math.round(getMaxHullHp() * 0.2));
-        dropRandomRelic(b.x, b.y);
+        if (Math.random() < 0.18 + skLvl('ec_relic') * 0.08) dropRandomRelic(b.x, b.y);
+        drawerDirty = true;
         return true;
       }
       return false;
@@ -994,8 +1273,18 @@
 
     function collectTile(tile) {
       const key = tile.ore ? `${state.worldId}:ore:${tile.ore.id}` : `${state.worldId}:strata:${tile.strata.id}`;
-      if (tile.ore) state.stats.oresMined += 1;
-      if (getCargoUsed() < getCargoCapacity()) { state.cargo[key] = (state.cargo[key] || 0) + 1; return 'stored'; }
+      let qty = 1;
+      if (tile.ore) {
+        state.stats.oresMined += 1;
+        const ok = `${state.worldId}:${tile.ore.id}`;
+        state.discoveredOres[ok] = (state.discoveredOres[ok] || 0) + 1;
+        if (skLvl('ex_vein') > 0 && Math.random() < skLvl('ex_vein') * 0.15) qty = 2;
+      }
+      if (getCargoUsed() < getCargoCapacity()) {
+        state.cargo[key] = (state.cargo[key] || 0) + qty;
+        drawerDirty = true;
+        return 'stored';
+      }
       return 'full';
     }
 
@@ -1028,29 +1317,53 @@
       if (tile.hp <= 0) {
         tile.hp = 0;
         const hadOre = !!tile.ore;
+        const oreName = hadOre ? tile.ore.name : '';
         const rewardColor = hadOre ? tile.ore.glow : '#cbd5e1';
         const res = collectTile(tile);
         if (hadOre) {
           bumpCombo();
-          if (res === 'stored' && !opts.silent) addPopup(cx, cy - 8, `+1 ${tile.ore.name}`, rewardColor, 11);
+          if (res === 'stored' && !opts.silent) addPopup(cx, cy - 8, `+1 ${oreName}`, rewardColor, 11);
           else if (res === 'full' && !opts.silent) addPopup(cx, cy - 8, 'FULL!', '#fb7185', 11);
+          if (skLvl('ex_chain') > 0 && !opts.isAoE && Math.random() < skLvl('ex_chain') * 0.1) {
+            addShockwave({ x: cx, y: cy, r: 6, maxR: TILE_SIZE * 1.8, life: 0.25, maxLife: 0.25, color: '#fbbf24' });
+            [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dc, dr]) => {
+              const n = getTile(tile.col + dc, tile.row + dr);
+              if (isSolid(n) && !n.unbreakable) damageTile(n, Math.round(finalDmg * 0.8), { isAoE: true, silent: true });
+            });
+          }
         }
         if (tile.hazard === 'lava') {
           const resist = Math.min(0.85, getStatValue('heatShield') / 100);
           state.player.heat = Math.min(100, state.player.heat + 20 * (1 - resist));
         }
         tile.type = 'air'; tile.ore = null; tile.hazard = null;
-        spawnParticles(cx, cy, rewardColor, hadOre ? 14 : 7, 140);
+        spawnParticles(cx, cy, rewardColor, hadOre ? 12 : 6, 140);
         if (!opts.silent) sound.playTileBreak(hadOre, combo.mult, isCrit);
+
+        const pulseLv = getStatValue('seismicPulse');
+        if (pulseLv > 0 && !opts.isAoE) {
+          state.player.blocksBrokenSincePulse = (state.player.blocksBrokenSincePulse || 0) + 1;
+          const req = Math.max(4, 14 - pulseLv);
+          if (state.player.blocksBrokenSincePulse >= req) {
+            state.player.blocksBrokenSincePulse = 0;
+            addShockwave({ x: state.player.x, y: state.player.y, r: 10, maxR: TILE_SIZE * 2.2, life: 0.3, maxLife: 0.3, color: '#38bdf8' });
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+              const n = getTile(tile.col + dc, tile.row + dr);
+              if (isSolid(n) && !n.unbreakable) damageTile(n, Math.round(getDrillDamage() * 1.15), { isAoE: true, silent: true });
+            }
+          }
+        }
         return true;
       }
       return false;
     }
 
     function executeBigDrillSwing(centerCol, centerRow) {
-      const fp = getRigTier().footprint;
+      const fp = Math.min(5, getRigTier().footprint + (getStatValue('wideBore') > 0 ? 1 : 0));
       const half = Math.floor((fp - 1) / 2);
       const dmg = getDrillDamage();
+      const reachSq = Math.pow((fp * 0.5 + 1.3) * TILE_SIZE, 2);
+      const mobReachSq = Math.pow((fp * 0.5 + 1.0) * TILE_SIZE, 2);
       let hit = false;
       for (let dr = -half; dr <= half + (fp % 2 === 0 ? 1 : 0); dr++) {
         for (let dc = -half; dc <= half + (fp % 2 === 0 ? 1 : 0); dc++) {
@@ -1060,9 +1373,16 @@
         }
       }
       for (let i = bosses.length - 1; i >= 0; i--) {
-        const b = bosses[i];
-        if (Math.hypot(b.x - state.player.x, b.y - state.player.y) <= (fp * 0.5 + 1.3) * TILE_SIZE) {
+        const b = bosses[i], dx = b.x - state.player.x, dy = b.y - state.player.y;
+        if (dx * dx + dy * dy <= reachSq) {
           if (damageBoss(b, dmg, false)) bosses.splice(i, 1);
+          hit = true;
+        }
+      }
+      for (let i = mobs.length - 1; i >= 0; i--) {
+        const m = mobs[i], dx = m.x - state.player.x, dy = m.y - state.player.y;
+        if (dx * dx + dy * dy <= mobReachSq) {
+          if (damageMob(m, dmg, false)) mobs.splice(i, 1);
           hit = true;
         }
       }
@@ -1086,17 +1406,26 @@
         }
       }
       const radPx = (radius + 0.9) * TILE_SIZE;
+      const bossRadSq = Math.pow(radPx + 40, 2);
+      const mobRadSq = Math.pow(radPx + 24, 2);
       for (let i = bosses.length - 1; i >= 0; i--) {
-        if (Math.hypot(bosses[i].x - state.player.x, bosses[i].y - state.player.y) <= radPx + 40) {
+        const dx = bosses[i].x - state.player.x, dy = bosses[i].y - state.player.y;
+        if (dx * dx + dy * dy <= bossRadSq) {
           if (damageBoss(bosses[i], dmg, false)) bosses.splice(i, 1);
+        }
+      }
+      for (let i = mobs.length - 1; i >= 0; i--) {
+        const dx = mobs[i].x - state.player.x, dy = mobs[i].y - state.player.y;
+        if (dx * dx + dy * dy <= mobRadSq) {
+          if (damageMob(mobs[i], dmg, false)) mobs.splice(i, 1);
         }
       }
       sound.playBlast();
       camera.shake = Math.max(camera.shake, 11 + radius * 2);
       hitStopTimer = 0.04;
-      shockwaves.push({ x: state.player.x, y: state.player.y, r: 12, maxR: radPx, life: 0.42, maxLife: 0.42, color: '#38bdf8' });
+      addShockwave({ x: state.player.x, y: state.player.y, r: 12, maxR: radPx, life: 0.42, maxLife: 0.42, color: '#38bdf8' });
       addPopup(state.player.x, state.player.y - 26, `BLAST! (${hits})`, '#38bdf8', 13);
-      updateHUD();
+      drawerDirty = true;
     }
 
     function triggerLaser() {
@@ -1113,15 +1442,23 @@
         if (t.type === 'chest') openChest(t);
         else if (isSolid(t) && !t.unbreakable) damageTile(t, dmg, { isAoE: true, silent: true });
       }
+      const lenSq = Math.pow(len * TILE_SIZE, 2);
       for (let i = bosses.length - 1; i >= 0; i--) {
-        if (Math.hypot(bosses[i].x - p.x, bosses[i].y - p.y) <= len * TILE_SIZE) {
+        const bx = bosses[i].x - p.x, by = bosses[i].y - p.y;
+        if (bx * bx + by * by <= lenSq) {
           if (damageBoss(bosses[i], dmg, false)) bosses.splice(i, 1);
+        }
+      }
+      for (let i = mobs.length - 1; i >= 0; i--) {
+        const mx = mobs[i].x - p.x, my = mobs[i].y - p.y;
+        if (mx * mx + my * my <= lenSq) {
+          if (damageMob(mobs[i], dmg, false)) mobs.splice(i, 1);
         }
       }
       laserBeams.push({ x1: p.x, y1: p.y, x2: p.x + dx * len * TILE_SIZE, y2: p.y + dy * len * TILE_SIZE, color: '#f472b6', life: 0.25, maxLife: 0.25, width: 7 + skLvl('dm_laser') * 3 });
       sound.playLaser();
       camera.shake = Math.max(camera.shake, 7);
-      updateHUD();
+      drawerDirty = true;
     }
 
     function sellCargo(silentToast = false) {
@@ -1132,7 +1469,7 @@
       sound.playSell();
       addPopup(state.player.x, state.player.y - 22, `+$${val.toLocaleString()}`, '#4ade80', 13);
       if (!silentToast) showToast(`Sold cargo for +$${val.toLocaleString()}!`);
-      updateHUD();
+      drawerDirty = true;
     }
 
     function returnToSurface() {
@@ -1140,8 +1477,10 @@
       state.player.x = 0; state.player.y = SURFACE_ROW * TILE_SIZE + TILE_SIZE * 0.5;
       state.player.hp = getMaxHullHp(); state.player.heat = 0; state.player.overheated = false;
       state.player.targetTile = null;
+      mobs.length = 0;
       camera.x = state.player.x; camera.y = state.player.y;
       if (getTotalCargoValue() > 0) sellCargo(false);
+      drawerDirty = true;
     }
 
     function syncDrones() {
@@ -1150,9 +1489,6 @@
       while (drones.length > want) drones.pop();
     }
 
-    // =========================================================================
-    // 7. MAIN UPDATE LOOP
-    // =========================================================================
     function update(dt) {
       if (hitStopTimer > 0) { hitStopTimer -= dt; return; }
       const p = state.player, w = getCurrentWorld();
@@ -1162,7 +1498,7 @@
       if (state.buffs.goldRush > 0) state.buffs.goldRush = Math.max(0, state.buffs.goldRush - dt);
       if (combo.timer > 0) { combo.timer -= dt; if (combo.timer <= 0) { combo.count = 0; combo.mult = 1.0; } }
 
-      const regen = skLvl('dm_regen') * 4;
+      const regen = skLvl('dm_regen') * 5;
       if (regen > 0 && p.hp < getMaxHullHp()) p.hp = Math.min(getMaxHullHp(), p.hp + regen * dt);
 
       p.drillAngle += dt * (state.buffs.overdrive > 0 ? 38 : p.isDigging ? 30 : 18);
@@ -1200,7 +1536,7 @@
       }
 
       const curTile = getTile(Math.floor(p.x / TILE_SIZE), Math.floor(p.y / TILE_SIZE));
-      let spd = getStatValue('moveSpeed');
+      let spd = getStatValue('moveSpeed') * (w.lowGrav ? 1.22 : 1.0);
       if (w.id === 'cryo' && curTile.hazard === 'ice') spd *= 0.6;
       p.vx = ix * spd; p.vy = iy * spd;
       if (Math.hypot(p.vx, p.vy) > 10) p.treadOffset = (p.treadOffset + dt * Math.hypot(p.vx, p.vy) * 0.25) % 10;
@@ -1229,6 +1565,14 @@
       if (depth > state.stats.bestDepthEver) state.stats.bestDepthEver = depth;
       maybeSpawnBossAtDepth(depth);
 
+      if (state.prestigeCount >= 1 && depth >= 3) {
+        mobSpawnTimer -= dt;
+        if (mobSpawnTimer <= 0) {
+          spawnSwarmMob();
+          mobSpawnTimer = Math.max(1.4, 5.2 - state.prestigeCount * 0.45);
+        }
+      }
+
       if (getTile(pCol, pRow).type === 'pad') {
         p.hp = Math.min(getMaxHullHp(), p.hp + dt * 50);
         p.heat = Math.max(0, p.heat - dt * 40);
@@ -1238,7 +1582,7 @@
       const convLvl = getDroneStat('conveyorLvl');
       if (convLvl > 0 && state.conveyorEnabled && getTotalCargoValue() > 0) {
         p.conveyorTimer += dt;
-        const interval = Math.max(1.0, 5.5 - convLvl * 0.45);
+        const interval = Math.max(0.8, 5.5 - convLvl * 0.4);
         if (p.conveyorTimer >= interval) {
           p.conveyorTimer = 0; sellCargo(true);
           laserBeams.push({ x1: p.x, y1: p.y, x2: 0, y2: SURFACE_ROW * TILE_SIZE, color: '#4ade80', life: 0.25, maxLife: 0.25, width: 5 });
@@ -1254,26 +1598,13 @@
           if (state.buffs.overdrive > 0) cd *= 0.5;
           if (p.overheated) cd *= 1.8;
           p.hitCooldown = cd;
-          updateHUD();
         }
       } else p.isDigging = false;
-
-      if ((Math.abs(p.vx) > 15 || Math.abs(p.vy) > 15 || p.isDigging) && Math.random() < 0.35) {
-        const ang = Math.atan2(p.facingY, p.facingX);
-        const exX = p.x - Math.cos(ang) * 20, exY = p.y - Math.sin(ang) * 20;
-        const perpX = -Math.sin(ang) * 8, perpY = Math.cos(ang) * 8;
-        const side = Math.random() < 0.5 ? 1 : -1;
-        particles.push({
-          x: exX + perpX * side, y: exY + perpY * side,
-          vx: -Math.cos(ang) * 28 + (Math.random() - 0.5) * 14,
-          vy: -Math.sin(ang) * 28 - 10 + (Math.random() - 0.5) * 14,
-          size: 3.5 + state.prestigeCount * 0.4, color: 'rgba(148,163,184,0.52)', life: 0.45, maxLife: 0.45
-        });
-      }
 
       syncDrones();
       const dSpd = 135 * (getDroneStat('droneSpeed') / 100) * (1 + skLvl('au_spd') * 0.2) * (hasRelic('drone_overclock') ? 1.4 : 1);
       const dDmg = getDroneDamage();
+      const guardSq = 200 * 200, mobDroneSq = 150 * 150, bossDroneSq = 180 * 180;
       drones.forEach((d, idx) => {
         if (d.laserTimer > 0) d.laserTimer -= dt;
         d.mineTimer -= dt;
@@ -1284,9 +1615,14 @@
         d.y += (ty - d.y) * Math.min(1, dt * (dSpd / 40));
 
         if (d.mineTimer <= 0) {
-          d.mineTimer = Math.max(0.22, 0.52 / (1 + skLvl('au_spd') * 0.2));
-          const nearBoss = bosses.find((b) => Math.hypot(b.x - d.x, b.y - d.y) < 180);
-          if (nearBoss) {
+          d.mineTimer = Math.max(0.2, 0.52 / (1 + skLvl('au_spd') * 0.2));
+          const guardMob = skLvl('au_guard') > 0 ? mobs.find((m) => { const gx = m.x - p.x, gy = m.y - p.y; return gx * gx + gy * gy < guardSq; }) : null;
+          const nearBoss = bosses.find((b) => { const bx = b.x - d.x, by = b.y - d.y; return bx * bx + by * by < bossDroneSq; });
+          const nearMob = guardMob || mobs.find((m) => { const mx = m.x - d.x, my = m.y - d.y; return mx * mx + my * my < mobDroneSq; });
+          if (nearMob) {
+            d.laserTo = { x: nearMob.x, y: nearMob.y }; d.laserTimer = 0.16;
+            if (damageMob(nearMob, dDmg, true)) mobs.splice(mobs.indexOf(nearMob), 1);
+          } else if (nearBoss) {
             d.laserTo = { x: nearBoss.x, y: nearBoss.y }; d.laserTimer = 0.16;
             if (damageBoss(nearBoss, dDmg, true)) bosses.splice(bosses.indexOf(nearBoss), 1);
           } else {
@@ -1307,26 +1643,40 @@
         }
       });
 
+      for (let i = mobs.length - 1; i >= 0; i--) {
+        const m = mobs[i];
+        m.pulse += dt * 7;
+        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
+        const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy) || 1;
+        m.x += (dx / dist) * m.speed * dt;
+        m.y += (dy / dist) * m.speed * dt;
+        if (dist < 26 && p.hurtCooldown <= 0) {
+          const dmgTaken = Math.max(1, Math.round(m.dmg * Math.max(0.45, 1 - skLvl('dm_armor') * 0.1)));
+          p.hp -= dmgTaken; p.hurtCooldown = 0.55;
+          camera.shake = Math.max(camera.shake, 4);
+          addPopup(p.x, p.y - 16, `-${dmgTaken} HP`, '#fb7185', 11);
+          if (p.hp <= 0) { showToast('💀 Overwhelmed by the Swarm! Recalled to Surface.'); returnToSurface(); }
+        }
+      }
+
       for (let i = bosses.length - 1; i >= 0; i--) {
         const b = bosses[i];
         b.pulse += dt * 4;
         if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
         const dx = p.x - b.x, dy = p.y - b.y, dist = Math.hypot(dx, dy) || 1;
-        if (dist < 380 && b.telegraphTimer <= 0) {
+        if (dist < 420 && b.telegraphTimer <= 0) {
           b.x += (dx / dist) * b.speed * dt;
           b.y += (dy / dist) * b.speed * dt;
         }
         b.stompTimer -= dt;
-        if (dist < 220 && b.stompTimer <= 0 && b.telegraphTimer <= 0) {
-          b.telegraphTimer = 1.05;
-        }
+        if (dist < 220 && b.stompTimer <= 0 && b.telegraphTimer <= 0) b.telegraphTimer = 1.05;
         if (b.telegraphTimer > 0) {
           b.telegraphTimer -= dt;
           if (b.telegraphTimer <= 0) {
-            b.stompTimer = 3.2;
+            b.stompTimer = 3.0;
             sound.playBossStomp();
             camera.shake = Math.max(camera.shake, 10);
-            shockwaves.push({ x: b.x, y: b.y, r: 15, maxR: 135, life: 0.4, maxLife: 0.4, color: '#fb7185' });
+            addShockwave({ x: b.x, y: b.y, r: 15, maxR: 135, life: 0.4, maxLife: 0.4, color: '#fb7185' });
             if (dist < 135 && p.hurtCooldown <= 0) {
               const dmgTaken = Math.round(b.dmg * Math.max(0.45, 1 - skLvl('dm_armor') * 0.1));
               p.hp -= dmgTaken; p.hurtCooldown = 0.7;
@@ -1367,6 +1717,17 @@
       });
       if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - dt * 26);
 
+      syncLiveHUD();
+    }
+
+    function syncLiveHUD() {
+      const p = state.player;
+      const swarmBadge = document.getElementById('swarmBadge');
+      if (mobs.length > 0) {
+        swarmBadge.classList.remove('hidden');
+        document.getElementById('swarmCountText').textContent = `${mobs.length} mob${mobs.length === 1 ? '' : 's'}`;
+      } else swarmBadge.classList.add('hidden');
+
       const bPct = Math.round(p.blastCharge * 100);
       document.getElementById('blastFill').style.height = `${bPct}%`;
       document.getElementById('blastText').textContent = bPct >= 100 ? 'READY' : `${bPct}%`;
@@ -1390,7 +1751,7 @@
       document.getElementById('hudHeatText').textContent = `${Math.round(p.heat)}%`;
       document.getElementById('hudHeatBar').style.width = `${Math.min(100, p.heat)}%`;
 
-      const activeBoss = bosses.find((b) => Math.hypot(b.x - p.x, b.y - p.y) < 420);
+      const activeBoss = bosses.find((b) => { const bx = b.x - p.x, by = b.y - p.y; return bx * bx + by * by < 420 * 420; });
       const bossBox = document.getElementById('bossBarBox');
       if (activeBoss) {
         bossBox.classList.remove('hidden');
@@ -1403,130 +1764,125 @@
       if (state.buffs.overdrive > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400 text-amber-200 text-[10px] font-mono-num">⚡ ${Math.ceil(state.buffs.overdrive)}s</span>`;
       if (state.buffs.infLaser > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-pink-500/25 border border-pink-400 text-pink-200 text-[10px] font-mono-num">🔥 LASER ${Math.ceil(state.buffs.infLaser)}s</span>`;
       if (state.buffs.goldRush > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-[10px] font-mono-num">💰 3x ${Math.ceil(state.buffs.goldRush)}s</span>`;
-      document.getElementById('buffContainer').innerHTML = bHtml;
+      if (syncLiveHUD._lastBuffs !== bHtml) {
+        syncLiveHUD._lastBuffs = bHtml;
+        document.getElementById('buffContainer').innerHTML = bHtml;
+      }
+
+      const w = getCurrentWorld(), depth = Math.max(0, Math.floor(p.y / TILE_SIZE) - SURFACE_ROW);
+      const maxD = state.maxDepthByWorld[w.id] || 0;
+      document.getElementById('hudDepth').textContent = `${depth}m`;
+      document.getElementById('hudMaxDepth').textContent = `${maxD}m`;
+
+      if (drawerDirty) {
+        drawerDirty = false;
+        refreshSummaryAndActiveTab();
+      }
     }
 
-    // =========================================================================
-    // 8. DETAILED PROCEDURAL DIGGER RIG & BOSS RENDERER
-    // =========================================================================
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
     function resizeCanvas() {
       const box = document.getElementById('canvasContainer');
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, state.graphics?.dprScale || 1);
       canvas.width = Math.floor(box.clientWidth * dpr);
       canvas.height = Math.floor(box.clientHeight * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgCacheKey = '';
+    }
+
+    function getSpaceBackdropCanvas(w, h, world) {
+      const key = `${world.id}_${w}_${h}`;
+      if (bgCacheCanvas && bgCacheKey === key) return bgCacheCanvas;
+      if (!bgCacheCanvas) bgCacheCanvas = document.createElement('canvas');
+      bgCacheCanvas.width = Math.max(1, Math.floor(w));
+      bgCacheCanvas.height = Math.max(1, Math.floor(h));
+      const g = bgCacheCanvas.getContext('2d');
+      g.clearRect(0, 0, w, h);
+
+      if (world.spaceBg === 'nebula') {
+        const grad = g.createRadialGradient(w * 0.25, h * 0.18, 20, w * 0.25, h * 0.18, w * 0.65);
+        grad.addColorStop(0, 'rgba(168,85,247,0.34)');
+        grad.addColorStop(0.5, 'rgba(34,211,238,0.14)');
+        grad.addColorStop(1, 'rgba(4,2,10,0)');
+        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      } else if (world.spaceBg === 'asteroid') {
+        const grad = g.createRadialGradient(w * 0.8, h * 0.15, 10, w * 0.8, h * 0.15, w * 0.5);
+        grad.addColorStop(0, 'rgba(249,115,22,0.28)');
+        grad.addColorStop(1, 'rgba(8,3,10,0)');
+        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      } else if (world.spaceBg === 'luna') {
+        const eg = g.createRadialGradient(w * 0.78, h * 0.18, 12, w * 0.78, h * 0.18, 52);
+        eg.addColorStop(0, '#38bdf8');
+        eg.addColorStop(0.6, '#1d4ed8');
+        eg.addColorStop(1, '#0f172a');
+        g.fillStyle = eg; g.beginPath(); g.arc(w * 0.78, h * 0.18, 48, 0, Math.PI * 2); g.fill();
+      }
+      spaceStars.forEach((s) => {
+        g.fillStyle = 'rgba(255,255,255,0.75)';
+        g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2); g.fill();
+      });
+      bgCacheKey = key;
+      return bgCacheCanvas;
     }
 
     function drawHelicalAuger(x, y, length, halfW, phase, accentColor) {
       ctx.save();
       ctx.translate(x, y);
-      const grad = ctx.createLinearGradient(0, -halfW, 0, halfW);
-      grad.addColorStop(0, '#94a3b8');
-      grad.addColorStop(0.35, '#f1f5f9');
-      grad.addColorStop(0.7, '#475569');
-      grad.addColorStop(1, '#1e293b');
-      ctx.fillStyle = grad;
+      ctx.fillStyle = '#94a3b8';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -halfW);
-      ctx.lineTo(length, 0);
-      ctx.lineTo(0, halfW);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
+      ctx.beginPath(); ctx.moveTo(0, -halfW); ctx.lineTo(length, 0); ctx.lineTo(0, halfW); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = accentColor;
       ctx.lineWidth = 1.8;
       for (let i = 0; i < 4; i++) {
         const t = ((i / 4) + (phase % 1)) % 1;
-        const gx = t * length * 0.88;
-        const gh = halfW * (1 - t * 0.88);
-        ctx.beginPath();
-        ctx.moveTo(gx, -gh);
-        ctx.lineTo(gx + 3.5, gh);
-        ctx.stroke();
+        const gx = t * length * 0.88, gh = halfW * (1 - t * 0.88);
+        ctx.beginPath(); ctx.moveTo(gx, -gh); ctx.lineTo(gx + 3.5, gh); ctx.stroke();
       }
       ctx.restore();
     }
 
     function drawHeavyDigger(p) {
       const tier = getRigTier();
-      const scale = 1 + Math.min(4, tier.tier) * 0.22;
+      const scale = 1 + Math.min(4, tier.tier) * 0.2;
       const phase = (p.drillAngle * 0.22) % 1;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(Math.atan2(p.facingY, p.facingX));
       ctx.scale(scale, scale);
 
-      const lightGrad = ctx.createLinearGradient(12, 0, 95, 0);
-      lightGrad.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
-      lightGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
-      ctx.fillStyle = lightGrad;
-      ctx.beginPath(); ctx.moveTo(10, -10); ctx.lineTo(95, -42); ctx.lineTo(95, 42); ctx.lineTo(10, 10); ctx.closePath(); ctx.fill();
-
-      if (tier.tier >= 3) {
-        ctx.save();
-        ctx.rotate(p.drillAngle * 0.14);
-        ctx.strokeStyle = tier.accent; ctx.lineWidth = 2; ctx.setLineDash([7, 4]);
-        ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-      }
-
       [-15.5, 9.5].forEach((ty) => {
         ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(-16, ty, 26, 6, 2); ctx.fill();
         ctx.fillStyle = '#334155';
-        for (let i = 0; i < 6; i++) {
-          const tx = -15 + ((i * 4.5 + p.treadOffset) % 24);
-          ctx.fillRect(tx, ty + 1, 2.2, 4);
-        }
+        for (let i = 0; i < 6; i++) ctx.fillRect(-15 + ((i * 4.5 + p.treadOffset) % 24), ty + 1, 2.2, 4);
       });
 
-      ctx.fillStyle = '#334155'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2;
-      ctx.fillRect(-19, -9, 6, 4); ctx.strokeRect(-19, -9, 6, 4);
-      ctx.fillRect(-19, 5, 6, 4); ctx.strokeRect(-19, 5, 6, 4);
+      if (tier.tier === 0) drawHelicalAuger(11, 0, 20, 9.5, phase, '#475569');
+      else if (tier.tier === 1) { drawHelicalAuger(11, -6.5, 19, 6.2, phase, tier.accent); drawHelicalAuger(11, 6.5, 19, 6.2, 1 - phase, tier.accent); }
+      else { drawHelicalAuger(10, -10.5, 17, 5, 1 - phase, tier.accent); drawHelicalAuger(12, 0, 23, 8.2, phase, tier.accent); drawHelicalAuger(10, 10.5, 17, 5, 1 - phase, tier.accent); }
 
-      ctx.fillStyle = '#64748b'; ctx.fillRect(6, -12, 10, 3); ctx.fillRect(6, 9, 10, 3);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(12, -11.5, 5, 2); ctx.fillRect(12, 9.5, 5, 2);
-
-      if (tier.tier === 0) {
-        drawHelicalAuger(11, 0, 20, 9.5, phase, '#475569');
-      } else if (tier.tier === 1) {
-        drawHelicalAuger(11, -6.5, 19, 6.2, phase, tier.accent);
-        drawHelicalAuger(11, 6.5, 19, 6.2, 1 - phase, tier.accent);
-      } else {
-        drawHelicalAuger(10, -10.5, 17, 5, 1 - phase, tier.accent);
-        drawHelicalAuger(12, 0, 23, 8.2, phase, tier.accent);
-        drawHelicalAuger(10, 10.5, 17, 5, 1 - phase, tier.accent);
-      }
-
-      const bodyGrad = ctx.createLinearGradient(-14, -11, 10, 11);
-      bodyGrad.addColorStop(0, tier.color);
-      bodyGrad.addColorStop(1, tier.dark);
-      ctx.fillStyle = bodyGrad; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+      ctx.fillStyle = tier.color; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.roundRect(-15, -11, 27, 22, 5); ctx.fill(); ctx.stroke();
 
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-13, -9, 3, 18);
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(-13, -7, 3, 3); ctx.fillRect(-13, 0, 3, 3); ctx.fillRect(-13, 6, 3, 2);
+      ctx.fillStyle = tier.accent; ctx.beginPath(); ctx.arc(-1, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
 
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath(); ctx.arc(10, -7, 2.1, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(10, 7, 2.1, 0, Math.PI * 2); ctx.fill();
-
-      const glassGrad = ctx.createRadialGradient(0, -2, 1, -1, 0, 6.5);
-      glassGrad.addColorStop(0, '#e0f2fe');
-      glassGrad.addColorStop(0.6, tier.accent);
-      glassGrad.addColorStop(1, '#0284c7');
-      ctx.fillStyle = glassGrad; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(-1, 0, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath(); ctx.ellipse(-2.8, -2.5, 2.4, 1.1, -0.5, 0, Math.PI * 2); ctx.fill();
-
+    function drawMob(m) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      const bob = Math.sin(m.pulse) * 2.5;
+      ctx.fillStyle = m.hitFlash > 0 ? '#ffffff' : m.color;
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, bob, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = m.eye;
+      ctx.beginPath(); ctx.arc(-4, -2 + bob, 2.3, 0, Math.PI * 2); ctx.arc(4, -2 + bob, 2.3, 0, Math.PI * 2); ctx.fill();
+      if (m.hp < m.maxHp) {
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(-12, -18 + bob, 24, 3.5);
+        ctx.fillStyle = '#fb7185'; ctx.fillRect(-11, -17.5 + bob, 22 * Math.max(0, m.hp / m.maxHp), 2.5);
+      }
       ctx.restore();
     }
 
@@ -1534,7 +1890,6 @@
       ctx.save();
       ctx.translate(b.x, b.y);
       const bob = Math.sin(b.pulse) * 3.5;
-
       if (b.telegraphTimer > 0) {
         const prog = 1 - b.telegraphTimer / 1.05;
         ctx.strokeStyle = `rgba(251,113,133,${0.4 + prog * 0.6})`;
@@ -1542,25 +1897,16 @@
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, 0, 135 * prog, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
-
       ctx.fillStyle = b.hitFlash > 0 ? '#ffffff' : b.plate;
       ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.roundRect(-42, -26 + bob, 22, 46, 8); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.roundRect(20, -26 + bob, 22, 46, 8); ctx.fill(); ctx.stroke();
-
       ctx.fillStyle = b.hitFlash > 0 ? '#f1f5f9' : b.color;
       ctx.beginPath(); ctx.roundRect(-28, -32 + bob, 56, 62, 12); ctx.fill(); ctx.stroke();
-
-      ctx.save();
-      ctx.shadowColor = b.core; ctx.shadowBlur = 16;
-      ctx.fillStyle = b.core;
-      ctx.beginPath(); ctx.arc(0, 6 + bob, 11 + Math.sin(b.pulse * 1.5) * 2, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
+      ctx.fillStyle = b.core; ctx.beginPath(); ctx.arc(0, 6 + bob, 11 + Math.sin(b.pulse * 1.5) * 2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = b.eye;
       ctx.beginPath(); ctx.moveTo(-16, -16 + bob); ctx.lineTo(-4, -10 + bob); ctx.lineTo(-14, -7 + bob); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(16, -16 + bob); ctx.lineTo(4, -10 + bob); ctx.lineTo(14, -7 + bob); ctx.closePath(); ctx.fill();
-
       ctx.fillStyle = '#0f172a'; ctx.fillRect(-34, -48 + bob, 68, 7);
       ctx.fillStyle = '#fb7185'; ctx.fillRect(-33, -47 + bob, 66 * Math.max(0, b.hp / b.maxHp), 5);
       ctx.restore();
@@ -1570,13 +1916,19 @@
       const w = canvas.clientWidth || window.innerWidth;
       const h = canvas.clientHeight || window.innerHeight;
       const world = getCurrentWorld();
+      const g = state.graphics || GRAPHICS_PRESETS.balanced;
 
       camera.x += (state.player.x - camera.x) * 0.14;
       camera.y += (state.player.y - camera.y) * 0.14;
-      const sx = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake * 2 : 0;
-      const sy = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake * 2 : 0;
+      const useShake = g.shake !== false;
+      const sx = useShake && camera.shake > 0 ? (Math.random() - 0.5) * camera.shake * 2 : 0;
+      const sy = useShake && camera.shake > 0 ? (Math.random() - 0.5) * camera.shake * 2 : 0;
 
       ctx.fillStyle = world.bgColor; ctx.fillRect(0, 0, w, h);
+      if (world.spaceBg && g.spaceBg !== false) {
+        ctx.drawImage(getSpaceBackdropCanvas(w, h, world), 0, 0, w, h);
+      }
+
       ctx.save();
       ctx.translate(Math.floor(w * 0.5 - camera.x + sx), Math.floor(h * 0.5 - camera.y + sy));
       ctx.imageSmoothingEnabled = false;
@@ -1591,9 +1943,9 @@
           const tile = getTile(c, r);
           const x = c * TILE_SIZE, y = r * TILE_SIZE;
           if (tile.type === 'air') {
+            if (world.spaceBg && g.spaceBg !== false && r < SURFACE_ROW) continue;
             ctx.fillStyle = r < SURFACE_ROW ? world.skyColor : world.airColor;
             ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-            ctx.strokeStyle = 'rgba(255,255,255,0.025)'; ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
             continue;
           }
           if (tile.type === 'pad') {
@@ -1613,8 +1965,12 @@
           if (tile.hazard === 'lava') { ctx.fillStyle = 'rgba(249,115,22,0.42)'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE); }
           else if (tile.hazard === 'ice') { ctx.fillStyle = 'rgba(56,189,248,0.32)'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE); }
           if (tile.ore) {
-            ctx.save(); ctx.shadowColor = tile.ore.glow; ctx.shadowBlur = 8;
-            ctx.drawImage(getOreSprite(tile.ore), x, y, TILE_SIZE, TILE_SIZE); ctx.restore();
+            if (g.oreGlow) {
+              ctx.save(); ctx.shadowColor = tile.ore.glow; ctx.shadowBlur = 8;
+              ctx.drawImage(getOreSprite(tile.ore), x, y, TILE_SIZE, TILE_SIZE); ctx.restore();
+            } else {
+              ctx.drawImage(getOreSprite(tile.ore), x, y, TILE_SIZE, TILE_SIZE);
+            }
           }
           if (tile.hitFlash > 0) {
             ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
@@ -1638,6 +1994,7 @@
         }
       }
 
+      mobs.forEach(drawMob);
       bosses.forEach(drawCavernBoss);
 
       drones.forEach((d) => {
@@ -1668,17 +2025,20 @@
         ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
       });
       ctx.globalAlpha = 1;
-      popups.forEach((pop) => {
-        ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.4);
-        ctx.font = `bold ${pop.size}px "JetBrains Mono", monospace`; ctx.textAlign = 'center';
-        ctx.fillStyle = '#020617'; ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
-        ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
-      });
-      ctx.globalAlpha = 1; ctx.restore();
+      if (g.popups !== false) {
+        popups.forEach((pop) => {
+          ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.4);
+          ctx.font = `bold ${pop.size}px "JetBrains Mono", monospace`; ctx.textAlign = 'center';
+          ctx.fillStyle = '#020617'; ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+          ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
+        });
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
 
       const depthM = Math.max(0, Math.floor(state.player.y / TILE_SIZE) - SURFACE_ROW);
-      const darkAlpha = Math.min(world.id === 'void' ? 0.85 : 0.66, depthM * 0.024);
-      if (darkAlpha > 0.06) {
+      const darkAlpha = Math.min(world.id === 'nebula' ? 0.85 : 0.66, depthM * 0.024);
+      if (g.fog !== false && darkAlpha > 0.06) {
         const px = w * 0.5 + (state.player.x - camera.x), py = h * 0.5 + (state.player.y - camera.y);
         const lampR = getHeadlampRadius();
         const grad = ctx.createRadialGradient(px, py, lampR * 0.25, px, py, lampR);
@@ -1690,11 +2050,7 @@
       ambientParticles.forEach((ap) => ctx.fillRect((ap.x + w * 1.5) % w, (ap.y + h * 1.5) % h, ap.size, ap.size));
     }
 
-    // =========================================================================
-    // 9. GIANT RADIAL SKILL TREE (PAN & ZOOM)
-    // =========================================================================
-    let treeView = { x: 0, y: 0, zoom: 0.92, dragging: false, lastX: 0, lastY: 0 };
-
+    let treeView = { x: 0, y: 0, zoom: 0.84, dragging: false, lastX: 0, lastY: 0 };
     function applyTreeTransform() {
       const g = document.getElementById('radialTreeTransform');
       g.setAttribute('transform', `translate(${treeView.x}, ${treeView.y}) scale(${treeView.zoom})`);
@@ -1705,26 +2061,21 @@
       document.getElementById('overlayCoresCount').textContent = state.cores;
       const g = document.getElementById('radialTreeTransform');
       let svgHtml = '';
-
-      [155, 275, 400, 520].forEach((r) => {
+      [155, 275, 400, 520, 640].forEach((r) => {
         svgHtml += `<circle cx="0" cy="0" r="${r}" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="1.5" stroke-dasharray="6 8" />`;
       });
-
       RADIAL_SKILLS.forEach((n) => {
         const owned = skLvl(n.id) > 0;
         n.req.forEach((rid) => {
           const p = RADIAL_SKILLS.find((x) => x.id === rid);
           if (!p) return;
-          const active = owned && skLvl(p.id) > 0;
-          const canSee = skLvl(p.id) > 0;
+          const active = owned && skLvl(p.id) > 0, canSee = skLvl(p.id) > 0;
           const stroke = active ? n.color : canSee ? 'rgba(251,191,36,0.55)' : 'rgba(51,65,85,0.75)';
           svgHtml += `<line x1="${p.x}" y1="${p.y}" x2="${n.x}" y2="${n.y}" stroke="${stroke}" stroke-width="${active ? 5 : 3}" />`;
         });
       });
-
       RADIAL_SKILLS.forEach((n) => {
-        const lvl = skLvl(n.id);
-        const maxed = lvl >= n.maxLvl;
+        const lvl = skLvl(n.id), maxed = lvl >= n.maxLvl;
         const reqMet = n.req.every((rid) => skLvl(rid) > 0);
         const cost = n.cost * (lvl + 1);
         const selected = selectedSkillId === n.id;
@@ -1739,18 +2090,11 @@
             <text x="${n.x}" y="${n.y + r + 28}" text-anchor="middle" fill="${maxed ? '#4ade80' : '#f0abfc'}" font-size="10" font-family="JetBrains Mono, monospace">${n.id === 'core_0' ? 'CORE' : `${lvl}/${n.maxLvl} · ✦${maxed ? 'MAX' : cost}`}</text>
           </g>`;
       });
-
       g.innerHTML = svgHtml;
       applyTreeTransform();
-
-      g.querySelectorAll('.radial-node').forEach((el) => {
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectedSkillId = el.getAttribute('data-rid');
-          renderRadialInspector();
-          renderRadialTree();
-        });
-      });
+      g.querySelectorAll('.radial-node').forEach((el) => el.addEventListener('click', (e) => {
+        e.stopPropagation(); selectedSkillId = el.getAttribute('data-rid'); renderRadialTree();
+      }));
       renderRadialInspector();
     }
 
@@ -1760,16 +2104,12 @@
       const reqMet = n.req.every((rid) => skLvl(rid) > 0);
       const cost = n.cost * (lvl + 1);
       const canBuy = !maxed && reqMet && state.cores >= cost;
-
       const box = document.getElementById('radialNodeInspector');
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="text-2xl">${n.icon}</span>
-            <div>
-              <div class="font-display font-bold text-sm" style="color:${n.color}">${n.name}</div>
-              <div class="text-[10px] font-mono-num text-slate-400 uppercase">${n.branch} · Lv.${lvl}/${n.maxLvl}</div>
-            </div>
+          <div class="flex items-center gap-2"><span class="text-2xl">${n.icon}</span>
+            <div><div class="font-display font-bold text-sm" style="color:${n.color}">${n.name}</div>
+            <div class="text-[10px] font-mono-num text-slate-400 uppercase">${n.branch} · Lv.${lvl}/${n.maxLvl}</div></div>
           </div>
           <div class="font-mono-num text-xs font-bold text-fuchsia-300">${maxed ? 'MAX' : `✦ ${cost}`}</div>
         </div>
@@ -1779,31 +2119,31 @@
       const btn = document.getElementById('btnBuyRadialNode');
       if (btn) btn.addEventListener('click', () => {
         if (state.cores >= cost) {
-          state.cores -= cost;
-          state.skillLevels[n.id] = lvl + 1;
-          sound.playUpgrade(); saveGame(true); updateHUD(); renderRadialTree();
+          state.cores -= cost; state.skillLevels[n.id] = lvl + 1; sound.playUpgrade(); saveGame(true); drawerDirty = true; renderRadialTree();
         }
       });
     }
 
-    // =========================================================================
-    // 10. UI DRAWER RENDERERS
-    // =========================================================================
-    function updateHUD() {
-      const w = getCurrentWorld(), depth = Math.max(0, Math.floor(state.player.y / TILE_SIZE) - SURFACE_ROW);
-      const maxD = state.maxDepthByWorld[w.id] || 0, tier = getRigTier();
+    function refreshSummaryAndActiveTab() {
+      const w = getCurrentWorld(), tier = getRigTier();
       document.getElementById('hudWorldIcon').textContent = w.icon;
       document.getElementById('hudWorldName').textContent = w.name;
       document.getElementById('hudWorldMult').textContent = `${w.valueMult}x`;
       document.getElementById('hudBiomeTag').textContent = w.short;
-      document.getElementById('hudDepth').textContent = `${depth}m`;
-      document.getElementById('hudMaxDepth').textContent = `${maxD}m`;
       document.getElementById('hudCores').textContent = state.cores;
       document.getElementById('hudRigTier').textContent = tier.name.split(' ')[0];
       document.getElementById('hudRigSize').textContent = `${tier.footprint}×${tier.footprint} · ${tier.dmgMult}x DMG`;
       document.getElementById('hudCash').textContent = state.cash.toLocaleString();
       document.getElementById('hudCargoVal').textContent = `${getCargoUsed()}/${getCargoCapacity()}`;
       document.getElementById('hudCargoBar').style.width = `${Math.min(100, (getCargoUsed() / Math.max(1, getCargoCapacity())) * 100)}%`;
+      document.getElementById('hudMapSeed').textContent = state.mapSeed;
+
+      document.getElementById('menuStatDmg').textContent = getDrillDamage().toLocaleString();
+      document.getElementById('menuStatBossScale').textContent = `${getBossHpScale()}x`;
+      document.getElementById('menuStatSeed').textContent = state.mapSeed;
+      document.getElementById('menuStatRelics').textContent = `${state.relicsEquipped.length}/${getMaxRelicSlots()}`;
+      document.getElementById('menuStatMobs').textContent = (state.stats.mobsKilled || 0).toLocaleString();
+      document.getElementById('menuStatPrestige').textContent = state.prestigeCount;
 
       const sellVal = getTotalCargoValue();
       document.getElementById('btnSellNow').disabled = sellVal <= 0;
@@ -1814,13 +2154,27 @@
       }).join('') || `<span class="text-[11px] text-slate-400 italic px-1">Empty</span>`;
 
       document.getElementById('conveyorLabel').textContent = state.conveyorEnabled && getDroneStat('conveyorLvl') > 0 ? 'ON' : 'OFF';
-      renderUpgradesTab(); renderDronesTab(); renderRelicsTab(); renderQuestsTab(); renderWorldsTab(); renderPrestigeTab();
+
+      if (!document.getElementById('tab-upgrades').classList.contains('hidden')) renderUpgradesTab();
+      else if (!document.getElementById('tab-drones').classList.contains('hidden')) renderDronesTab();
+      else if (!document.getElementById('tab-relics').classList.contains('hidden')) renderRelicsTab();
+      else if (!document.getElementById('tab-index').classList.contains('hidden')) renderIndexTab();
+      else if (!document.getElementById('tab-graphics').classList.contains('hidden')) renderGraphicsTab();
+      else if (!document.getElementById('tab-quests').classList.contains('hidden')) renderQuestsTab();
+      else if (!document.getElementById('tab-worlds').classList.contains('hidden')) renderWorldsTab();
+      else if (!document.getElementById('tab-prestige').classList.contains('hidden')) renderPrestigeTab();
+    }
+
+    function updateHUD() {
+      drawerDirty = true;
+      refreshSummaryAndActiveTab();
     }
 
     function renderUpgradesTab() {
       const el = document.getElementById('tab-upgrades');
       el.innerHTML = UPGRADE_DEFS.map((d) => {
-        const lvl = state.levels[d.id] || 1, cost = getUpgradeCost(d, lvl - 1), can = lvl < d.maxLevel && state.cash >= cost;
+        const lvl = state.levels[d.id] ?? 0, cost = getUpgradeCost(d, Math.max(0, lvl - (d.id === 'wideBore' || d.id === 'seismicPulse' ? 0 : 1)));
+        const can = lvl < d.maxLevel && state.cash >= cost;
         return `<div class="bg-slate-950/85 border ${can ? 'border-amber-400/50' : 'border-slate-800'} rounded-xl p-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2"><span class="text-xl">${d.icon}</span><div>
           <div class="font-display font-bold text-xs text-slate-100">${d.name} <span class="text-amber-300 font-mono-num">Lv.${lvl}</span></div>
@@ -1828,8 +2182,8 @@
           <button data-up="${d.id}" ${can ? '' : 'disabled'} class="up-btn game-btn px-2.5 py-1.5 rounded-lg font-display font-bold text-[11px] ${can ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${lvl >= d.maxLevel ? 'MAX' : `$${cost.toLocaleString()}`}</button></div>`;
       }).join('');
       el.querySelectorAll('.up-btn').forEach((b) => b.addEventListener('click', () => {
-        const id = b.getAttribute('data-up'), def = UPGRADE_DEFS.find((x) => x.id === id), lvl = state.levels[id] || 1;
-        const cost = getUpgradeCost(def, lvl - 1);
+        const id = b.getAttribute('data-up'), def = UPGRADE_DEFS.find((x) => x.id === id), lvl = state.levels[id] ?? 0;
+        const cost = getUpgradeCost(def, Math.max(0, lvl - (id === 'wideBore' || id === 'seismicPulse' ? 0 : 1)));
         if (state.cash >= cost) { state.cash -= cost; state.levels[id] = lvl + 1; sound.playUpgrade(); saveGame(true); updateHUD(); }
       }));
     }
@@ -1855,20 +2209,135 @@
     function renderRelicsTab() {
       const el = document.getElementById('tab-relics');
       const maxS = getMaxRelicSlots();
-      el.innerHTML = `<div class="text-[11px] text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl p-2">Equipped: <strong class="text-amber-300">${state.relicsEquipped.length} / ${maxS}</strong> slots.</div>` +
+      el.innerHTML = `<div class="text-[11px] text-slate-300 bg-slate-950/80 border border-slate-800 rounded-xl p-2">Equipped: <strong class="text-amber-300">${state.relicsEquipped.length} / ${maxS}</strong> slots. (Unequip one to swap!)</div>` +
         RELIC_DEFS.map((r) => {
           const owned = state.relicsOwned.includes(r.id), eq = state.relicsEquipped.includes(r.id);
           return `<div class="bg-slate-950/85 border ${eq ? 'border-amber-400' : owned ? 'border-slate-700' : 'border-slate-900 opacity-50'} rounded-xl p-2.5 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2"><span class="text-xl">${r.icon}</span><div><div class="font-display font-bold text-xs ${r.color}">${r.name}</div><div class="text-[10px] text-slate-400">${r.desc}</div></div></div>
-            ${owned ? `<button data-rel="${r.id}" class="rel-btn game-btn px-2.5 py-1 rounded-lg text-[10px] font-bold ${eq ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200'}">${eq ? 'EQUIPPED' : 'EQUIP'}</button>` : `<span class="text-[9px] text-slate-500">LOCKED</span>`}</div>`;
+            ${owned ? `<button data-rel="${r.id}" class="rel-btn game-btn px-2.5 py-1 rounded-lg text-[10px] font-bold ${eq ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200'}">${eq ? 'UNEQUIP' : 'EQUIP'}</button>` : `<span class="text-[9px] text-slate-500">RARE</span>`}</div>`;
         }).join('');
       el.querySelectorAll('.rel-btn').forEach((b) => b.addEventListener('click', () => {
         const id = b.getAttribute('data-rel');
         if (state.relicsEquipped.includes(id)) state.relicsEquipped = state.relicsEquipped.filter((x) => x !== id);
         else if (state.relicsEquipped.length < getMaxRelicSlots()) state.relicsEquipped.push(id);
-        else showToast('All Relic slots full!');
+        else showToast('All Relic slots full! Unequip one first.');
         updateHUD();
       }));
+    }
+
+    function renderIndexTab() {
+      const el = document.getElementById('tab-index');
+      let total = 0, found = 0;
+      const html = WORLDS.map((w) => {
+        const rows = w.ores.map((o) => {
+          total += 1;
+          const count = state.discoveredOres[`${w.id}:${o.id}`] || 0;
+          const isFound = count > 0;
+          if (isFound) found += 1;
+          const boosted = Math.round(o.value * w.valueMult * getPrestigeMult() * (1 + getStatValue('oreValue') / 100));
+          return isFound
+            ? `<div class="bg-slate-950/90 border border-emerald-500/35 rounded-xl p-2 flex items-center justify-between">
+                <div class="flex items-center gap-2"><span class="text-lg">${o.icon}</span><div><div class="font-display font-bold text-xs text-slate-100">${o.name}</div><div class="text-[10px] font-mono-num text-slate-400">Mined: ${count}</div></div></div>
+                <div class="text-right font-mono-num text-[10px]"><div class="text-emerald-300 font-bold">$${o.value} base</div><div class="text-amber-300">~$${boosted.toLocaleString()}</div></div>
+              </div>`
+            : `<div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-2 flex items-center justify-between opacity-75">
+                <div class="flex items-center gap-2"><div class="w-7 h-7 rounded-lg bg-black border border-slate-700 flex items-center justify-center font-display font-bold text-slate-500">?</div><div><div class="font-display font-bold text-xs text-slate-500">???</div><div class="text-[10px] font-mono-num text-slate-600">Undiscovered</div></div></div>
+                <div class="text-[10px] font-mono-num text-slate-600">$?</div>
+              </div>`;
+        }).join('');
+        return `<div class="space-y-1.5"><div class="text-[10px] font-display font-bold text-amber-300 uppercase tracking-wider pt-1">${w.icon} ${w.name}</div>${rows}</div>`;
+      }).join('');
+      el.innerHTML = `<div class="bg-slate-950/85 border border-sky-500/35 rounded-xl p-2 flex justify-between text-[11px] font-mono-num"><span class="text-sky-200">Ore Index</span><strong class="text-emerald-300">${found} / ${total} Found</strong></div>` + html;
+    }
+
+    function applyGraphicsPreset(name) {
+      if (!GRAPHICS_PRESETS[name]) return;
+      state.graphics = { ...GRAPHICS_PRESETS[name] };
+      resizeCanvas();
+      saveGame(true);
+      renderGraphicsTab();
+      showToast(`Graphics Preset: ${name.toUpperCase()}`);
+    }
+
+    function renderGraphicsTab() {
+      const el = document.getElementById('tab-graphics');
+      if (!el) return;
+      const g = state.graphics || GRAPHICS_PRESETS.balanced;
+
+      const presetBtn = (id, label, desc) => {
+        const active = g.preset === id;
+        return `<button data-gpreset="${id}" class="gp-btn game-btn text-left p-2 rounded-xl border ${active ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-950/85 border-slate-800 text-slate-300 hover:border-slate-600'}">
+          <div class="font-display font-bold text-xs">${label}</div>
+          <div class="text-[9px] text-slate-400">${desc}</div>
+        </button>`;
+      };
+
+      const toggleRow = (key, label, desc) => {
+        const on = !!g[key];
+        return `<div class="bg-slate-950/85 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-display font-bold text-xs text-slate-100">${label}</div>
+            <div class="text-[10px] text-slate-400">${desc}</div>
+          </div>
+          <button data-gtoggle="${key}" class="gt-btn game-btn px-2.5 py-1 rounded-lg font-mono-num text-[10px] font-bold border ${on ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-700 text-slate-400'}">${on ? 'ON' : 'OFF'}</button>
+        </div>`;
+      };
+
+      el.innerHTML = `
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-display font-bold text-xs text-amber-300 uppercase tracking-wide">Quality Presets</span>
+            <span class="text-[10px] font-mono-num text-slate-400 uppercase">${g.preset}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${presetBtn('low', 'Low', 'Max FPS')}
+            ${presetBtn('balanced', 'Balanced', 'Default')}
+            ${presetBtn('high', 'High', 'Full FX')}
+          </div>
+        </div>
+
+        <div class="bg-slate-950/85 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-display font-bold text-slate-100">Resolution Scale</span>
+            <span class="font-mono-num text-sky-300">${g.dprScale}x</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${[1, 1.5, 2].map((val) => `
+              <button data-gdpr="${val}" class="gd-btn game-btn py-1 rounded-lg text-[10px] font-mono-num font-bold border ${g.dprScale === val ? 'bg-sky-500/25 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-700 text-slate-400'}">${val}x</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          ${toggleRow('oreGlow', 'Ore Glow (Heavy)', 'Adds shadowBlur aura to ore blocks.')}
+          ${toggleRow('spaceBg', 'Space Backdrop', 'Stars, nebulae, and horizon planets.')}
+          ${toggleRow('popups', 'Floating Popups', 'Damage numbers & +1 ore text.')}
+          ${toggleRow('shake', 'Screen Shake', 'Camera shake on hits & explosions.')}
+          ${toggleRow('fog', 'Headlamp Darkness', 'Depth-based darkness lighting.')}
+        </div>
+      `;
+
+      el.querySelectorAll('.gp-btn').forEach((b) =>
+        b.addEventListener('click', () => applyGraphicsPreset(b.getAttribute('data-gpreset')))
+      );
+      el.querySelectorAll('.gt-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          const k = b.getAttribute('data-gtoggle');
+          state.graphics[k] = !state.graphics[k];
+          state.graphics.preset = 'custom';
+          saveGame(true);
+          renderGraphicsTab();
+        })
+      );
+      el.querySelectorAll('.gd-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          state.graphics.dprScale = Number(b.getAttribute('data-gdpr'));
+          state.graphics.preset = 'custom';
+          resizeCanvas();
+          saveGame(true);
+          renderGraphicsTab();
+        })
+      );
     }
 
     function renderQuestsTab() {
@@ -1895,37 +2364,66 @@
       el.innerHTML = WORLDS.map((w) => {
         const unlocked = state.prestigeCount >= w.reqPrestige, active = state.worldId === w.id;
         return `<div class="bg-slate-950/85 border ${active ? 'border-amber-400' : unlocked ? 'border-slate-700' : 'border-slate-900 opacity-60'} rounded-xl p-3 flex items-center justify-between">
-          <div><div class="font-display font-bold text-sm text-slate-100">${w.icon} ${w.name}</div>
+          <div><div class="font-display font-bold text-sm text-slate-100">${w.icon} ${w.name} ${w.spaceBg ? '<span class="text-[9px] text-fuchsia-300">SPACE</span>' : ''}</div>
           <div class="text-[10px] font-mono-num text-amber-300">${w.valueMult}x Val · ${w.hardnessMult}x HP · Max ${state.maxDepthByWorld[w.id] || 0}m</div></div>
           <button data-w="${w.id}" ${unlocked && !active ? '' : 'disabled'} class="w-btn game-btn px-3 py-1.5 rounded-lg font-display font-bold text-xs ${active ? 'bg-emerald-500/20 text-emerald-300' : unlocked ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'}">${active ? 'ACTIVE' : unlocked ? 'WARP' : `P${w.reqPrestige}`}</button></div>`;
       }).join('');
       el.querySelectorAll('.w-btn').forEach((b) => b.addEventListener('click', () => {
-        state.worldId = b.getAttribute('data-w'); tiles.clear(); bosses.length = 0; spawnedBossDepths.clear(); returnToSurface(); saveGame(true); updateHUD();
+        state.worldId = b.getAttribute('data-w'); tiles.clear(); bosses.length = 0; mobs.length = 0; checkedBossBuckets.clear(); returnToSurface(); saveGame(true); updateHUD();
       }));
     }
 
     function renderPrestigeTab() {
       const w = getCurrentWorld(), maxD = state.maxDepthByWorld[w.id] || 0, gain = getPrestigeGain();
       const nextTier = getDiggerTierInfo(state.prestigeCount + 1);
+      const nextWorld = WORLDS.find((x) => x.reqPrestige === state.prestigeCount + 1);
       const el = document.getElementById('tab-prestige');
       el.innerHTML = `<div class="bg-gradient-to-br from-fuchsia-950/80 to-slate-900 border border-fuchsia-400/50 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex justify-between font-display font-bold"><span class="text-fuchsia-300">✦ CORE RESET</span><span class="font-mono-num text-xs text-amber-300">Prestige #${state.prestigeCount}</span></div>
-        <p class="text-[11px] text-slate-300">Resets cash, depth &amp; standard upgrades. Keeps Shards, Skills, Relics, Drones &amp; unlocks <strong class="text-amber-300">${nextTier.name} (${nextTier.footprint}×${nextTier.footprint}, ${nextTier.dmgMult}x DMG)</strong>!</p>
+        <p class="text-[11px] text-slate-300">Resets cash, depth, standard upgrades &amp; <strong>drone levels</strong>. Keeps Shards, Skills, Relics &amp; Ore Index. Unlocks <strong class="text-amber-300">${nextTier.name} (${nextTier.dmgMult}x DMG)</strong>${nextWorld ? ` and auto-warps to <strong class="text-sky-300">${nextWorld.icon} ${nextWorld.name}</strong>` : ''}!</p>
+        <p class="text-[10px] text-rose-300 font-semibold">⚠️ Warning: Prestiging awakens Swarm Mobs underground!</p>
         <div class="flex justify-between text-[11px] font-mono-num"><span class="text-slate-400">Target Depth</span><span class="text-sky-300">${maxD}m / ${w.targetDepth}m</span></div>
         <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-400 to-fuchsia-500" style="width:${Math.min(100, (maxD / w.targetDepth) * 100)}%"></div></div>
-        <button id="btnDoPrestige" ${gain > 0 ? '' : 'disabled'} class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs">${gain > 0 ? `RESET FOR +${gain} SHARDS &amp; ${nextTier.name}` : `REACH ${w.targetDepth}M FIRST`}</button></div>`;
+        <button id="btnDoPrestige" ${gain > 0 ? '' : 'disabled'} class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs">${gain > 0 ? `PRESTIGE (+${gain}✦) &amp; WARP` : `REACH ${w.targetDepth}M FIRST`}</button></div>`;
       const bp = document.getElementById('btnDoPrestige');
       if (bp) bp.addEventListener('click', () => {
-        state.cores += gain; state.prestigeCount += 1; state.cash = 0; state.cargo = {}; state.maxDepthByWorld[state.worldId] = 0;
-        UPGRADE_DEFS.forEach((u) => { state.levels[u.id] = 1; });
-        tiles.clear(); bosses.length = 0; spawnedBossDepths.clear(); returnToSurface(); sound.playPrestige(); saveGame(true); updateHUD();
-        showToast(`🎉 Upgraded to ${getRigTier().name}!`);
+        state.cores += gain;
+        state.prestigeCount += 1;
+        state.cash = 0;
+        state.cargo = {};
+        state.mapSeed = Math.floor(Math.random() * 999999) + 1;
+        UPGRADE_DEFS.forEach((u) => { state.levels[u.id] = (u.id === 'wideBore' || u.id === 'seismicPulse') ? 0 : 1; });
+        DRONE_UPGRADE_DEFS.forEach((u) => { state.droneLevels[u.id] = (u.id === 'droneCount' || u.id === 'conveyorLvl' || u.id === 'droneAoE') ? 0 : 1; });
+        const unlockedWorld = WORLDS.find((x) => x.reqPrestige === state.prestigeCount);
+        if (unlockedWorld) state.worldId = unlockedWorld.id;
+        state.maxDepthByWorld[state.worldId] = 0;
+        tiles.clear(); bosses.length = 0; mobs.length = 0; drones.length = 0; checkedBossBuckets.clear();
+        returnToSurface(); sound.playPrestige(); saveGame(true); updateHUD();
+        showToast(`🎉 Prestiged to ${getRigTier().name}${unlockedWorld ? ` — Warped to ${unlockedWorld.name}!` : '!'}`, 4500);
       });
     }
 
-    // =========================================================================
-    // 11. SAVE / LOAD, OFFLINE PROGRESS & EVENTS
-    // =========================================================================
+    function showPatchNotes(version = GAME_VERSION, notes = loadedPatchNotes) {
+      document.getElementById('patchTitle').textContent = `What's New in v${version}`;
+      document.getElementById('patchNotesList').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
+      document.getElementById('patchModal').classList.remove('hidden');
+    }
+
+    async function checkPatchNotes() {
+      try {
+        const res = await fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.notes) && data.notes.length > 0) loadedPatchNotes = data.notes;
+        }
+      } catch (_) {}
+      const seen = localStorage.getItem('drill_last_seen_patch');
+      if (seen !== GAME_VERSION) {
+        localStorage.setItem('drill_last_seen_patch', GAME_VERSION);
+        setTimeout(() => showPatchNotes(GAME_VERSION, loadedPatchNotes), 2000);
+      }
+    }
+
     function saveGame(silent = false) {
       try {
         state.lastSavedAt = Date.now();
@@ -1934,6 +2432,7 @@
         if (!silent) showToast('Game saved!');
       } catch (_) {}
     }
+
     function loadGame() {
       try {
         const raw = localStorage.getItem(SAVE_KEY);
@@ -1942,9 +2441,11 @@
         const f = createInitialState();
         state = {
           ...f, ...parsed,
+          graphics: { ...f.graphics, ...(parsed.graphics || {}) },
           skillLevels: { ...f.skillLevels, ...(parsed.skillLevels || {}), core_0: 1 },
           levels: { ...f.levels, ...(parsed.levels || {}) },
           droneLevels: { ...f.droneLevels, ...(parsed.droneLevels || {}) },
+          discoveredOres: { ...(parsed.discoveredOres || {}) },
           stats: { ...f.stats, ...(parsed.stats || {}) },
           maxDepthByWorld: { ...f.maxDepthByWorld, ...(parsed.maxDepthByWorld || {}) }
         };
@@ -1973,7 +2474,10 @@
       });
       document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
       document.getElementById(`tab-${tab}`).classList.remove('hidden');
-      document.getElementById('sideDrawer').classList.remove('translate-x-full');
+      const drawer = document.getElementById('sideDrawer');
+      drawer.classList.remove('drawer-hidden');
+      if (state.uiMode === 'drawer') drawer.classList.add('force-open');
+      resizeCanvas();
       updateHUD();
     }
 
@@ -2011,7 +2515,11 @@
         if (e.code === 'Space') triggerBlast();
         if (e.code === 'KeyE') triggerLaser();
         if (e.code === 'KeyR') returnToSurface();
-        if (e.code === 'Escape') document.getElementById('skillOverlay').classList.add('hidden');
+        if (e.code === 'Escape') {
+          document.getElementById('skillOverlay').classList.add('hidden');
+          document.getElementById('gameMenuModal').classList.add('hidden');
+          document.getElementById('patchModal').classList.add('hidden');
+        }
       });
       window.addEventListener('keyup', (e) => keysDown.delete(e.code));
       canvas.addEventListener('pointerdown', (e) => { sound.unlock(); pointerDown = true; handleCanvasPointer(e, true); });
@@ -2030,12 +2538,30 @@
       document.getElementById('btnSurfaceReturn').addEventListener('click', returnToSurface);
       document.getElementById('btnConveyorToggle').addEventListener('click', () => { state.conveyorEnabled = !state.conveyorEnabled; updateHUD(); });
       document.getElementById('btnSound').addEventListener('click', () => { document.getElementById('soundIcon').textContent = sound.toggle() ? '🔊' : '🔇'; });
-      document.getElementById('btnToggleDrawer').addEventListener('click', () => document.getElementById('sideDrawer').classList.toggle('translate-x-full'));
-      document.getElementById('btnCloseDrawer').addEventListener('click', () => document.getElementById('sideDrawer').classList.add('translate-x-full'));
+
+      document.getElementById('btnOpenMenu').addEventListener('click', () => { updateHUD(); document.getElementById('gameMenuModal').classList.remove('hidden'); });
+      document.getElementById('btnCloseGameMenu').addEventListener('click', () => document.getElementById('gameMenuModal').classList.add('hidden'));
+      document.querySelectorAll('.ui-style-btn').forEach((b) => b.addEventListener('click', () => {
+        applyUiMode(b.getAttribute('data-ui')); saveGame(true); showToast(`UI Style: ${b.querySelector('div').textContent}`);
+      }));
+      document.getElementById('menuActionSurface').addEventListener('click', () => { returnToSurface(); document.getElementById('gameMenuModal').classList.add('hidden'); });
+      document.getElementById('menuActionSell').addEventListener('click', () => { sellCargo(false); document.getElementById('gameMenuModal').classList.add('hidden'); });
+      document.getElementById('menuActionReseed').addEventListener('click', () => {
+        state.mapSeed = Math.floor(Math.random() * 999999) + 1;
+        tiles.clear(); bosses.length = 0; mobs.length = 0; checkedBossBuckets.clear(); returnToSurface(); saveGame(true); updateHUD();
+        showToast(`🎲 Generated new map seed: ${state.mapSeed}`);
+        document.getElementById('gameMenuModal').classList.add('hidden');
+      });
+      document.getElementById('menuActionPanel').addEventListener('click', () => { toggleDrawerPanel(); document.getElementById('gameMenuModal').classList.add('hidden'); });
+      document.getElementById('menuActionSave').addEventListener('click', () => { saveGame(false); });
+      document.getElementById('menuActionPatch').addEventListener('click', () => { document.getElementById('gameMenuModal').classList.add('hidden'); showPatchNotes(); });
+      document.getElementById('btnOpenPatchNotes').addEventListener('click', () => showPatchNotes());
+      document.getElementById('btnClosePatch').addEventListener('click', () => document.getElementById('patchModal').classList.add('hidden'));
+
+      document.getElementById('btnCloseDrawer').addEventListener('click', toggleDrawerPanel);
       document.getElementById('btnQuickWorlds').addEventListener('click', () => switchTab('worlds'));
       document.getElementById('btnQuickPrestige').addEventListener('click', () => switchTab('prestige'));
       document.getElementById('btnOpenSkillOverlay').addEventListener('click', openSkillOverlay);
-      document.getElementById('btnDrawerSkillOpen').addEventListener('click', openSkillOverlay);
       document.getElementById('btnCloseSkillOverlay').addEventListener('click', () => document.getElementById('skillOverlay').classList.add('hidden'));
       document.querySelectorAll('.drawer-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.getAttribute('data-tab'))));
 
@@ -2054,16 +2580,16 @@
       window.addEventListener('pointerup', () => { treeView.dragging = false; });
       vp.addEventListener('wheel', (e) => {
         e.preventDefault();
-        treeView.zoom = Math.max(0.42, Math.min(2.0, treeView.zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
+        treeView.zoom = Math.max(0.38, Math.min(2.0, treeView.zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
         applyTreeTransform();
       }, { passive: false });
       document.getElementById('btnTreeZoomIn').addEventListener('click', () => { treeView.zoom = Math.min(2.0, treeView.zoom + 0.15); applyTreeTransform(); });
-      document.getElementById('btnTreeZoomOut').addEventListener('click', () => { treeView.zoom = Math.max(0.42, treeView.zoom - 0.15); applyTreeTransform(); });
-      document.getElementById('btnTreeReset').addEventListener('click', () => { treeView = { x: 0, y: 0, zoom: 0.92, dragging: false, lastX: 0, lastY: 0 }; applyTreeTransform(); });
+      document.getElementById('btnTreeZoomOut').addEventListener('click', () => { treeView.zoom = Math.max(0.38, treeView.zoom - 0.15); applyTreeTransform(); });
+      document.getElementById('btnTreeReset').addEventListener('click', () => { treeView = { x: 0, y: 0, zoom: 0.84, dragging: false, lastX: 0, lastY: 0 }; applyTreeTransform(); });
 
       document.getElementById('btnSaveNow').addEventListener('click', () => saveGame(false));
       document.getElementById('btnWipeSave').addEventListener('click', () => {
-        localStorage.removeItem(SAVE_KEY); state = createInitialState(); tiles.clear(); bosses.length = 0; drones.length = 0; spawnedBossDepths.clear(); returnToSurface(); updateHUD();
+        localStorage.removeItem(SAVE_KEY); state = createInitialState(); tiles.clear(); bosses.length = 0; mobs.length = 0; drones.length = 0; checkedBossBuckets.clear(); applyUiMode('industrial'); returnToSurface(); updateHUD();
       });
       document.getElementById('btnExportSave').addEventListener('click', () => {
         const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
@@ -2075,7 +2601,7 @@
         try {
           const parsed = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('saveCodeBox').value.trim()))));
           localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
-          loadGame(); tiles.clear(); bosses.length = 0; spawnedBossDepths.clear(); updateHUD(); showToast('Save imported!');
+          loadGame(); applyUiMode(state.uiMode); tiles.clear(); bosses.length = 0; mobs.length = 0; checkedBossBuckets.clear(); updateHUD(); showToast('Save imported!');
         } catch (_) { showToast('Invalid save code!'); }
       });
       document.getElementById('btnClaimOffline').addEventListener('click', () => {
@@ -2088,34 +2614,47 @@
       setInterval(() => saveGame(true), 5000);
     }
 
+    function runLoadingScreen() {
+      const bar = document.getElementById('loadingBar');
+      const status = document.getElementById('loadingStatus');
+      const screen = document.getElementById('loadingScreen');
+      const steps = [
+        [35, 'Generating seeded map...'],
+        [65, 'Charging drill turbines...'],
+        [92, 'Loading ore index & swarm telemetry...'],
+        [100, 'Ready!']
+      ];
+      steps.forEach(([pct, msg], i) => {
+        setTimeout(() => {
+          bar.style.width = `${pct}%`;
+          status.textContent = msg;
+        }, (i + 1) * 320);
+      });
+      setTimeout(() => {
+        screen.style.opacity = '0';
+        setTimeout(() => screen.classList.add('hidden'), 500);
+      }, 1550);
+    }
+
     let lastTime = performance.now();
     function loop(now) {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now; update(dt); render(); requestAnimationFrame(loop);
     }
+
     window.addEventListener('DOMContentLoaded', () => {
-      loadGame(); initAmbient(); resizeCanvas(); camera.x = state.player.x; camera.y = state.player.y; bindEvents(); updateHUD(); requestAnimationFrame(loop);
+      loadGame();
+      applyUiMode(state.uiMode);
+      initAmbient();
+      resizeCanvas();
+      camera.x = state.player.x; camera.y = state.player.y;
+      bindEvents();
+      updateHUD();
+      runLoadingScreen();
+      checkPatchNotes();
+      requestAnimationFrame(loop);
     });
   </script>
-
-  <button id="updateBtn" style="
-    display: none;
-    position: fixed;
-    top: 12px;
-    right: 12px;
-    z-index: 99999;
-    padding: 10px 16px;
-    background: #10b981;
-    color: #052e16;
-    font-weight: 800;
-    font-family: system-ui, sans-serif;
-    border: 2px solid #6ee7b7;
-    border-radius: 8px;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);
-  ">
-    Update Available
-  </button>
 
   <script>
     if (window.drillUpdater) {
