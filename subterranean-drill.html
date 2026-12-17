@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Subterranean Drill — Overdrive v1.2.0</title>
+  <title>Subterranean Drill — Overdrive v1.3.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -113,7 +113,7 @@
         <div class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 max-w-[265px]">
           <div class="hud-card bg-slate-900/80 border border-slate-700/60 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-300">
             <div class="flex items-center justify-between gap-2"><span class="font-bold text-amber-300 uppercase">Controls</span><span id="hudBiomeTag" class="text-[9px] font-mono-num text-sky-300">TERRA · E1</span></div>
-            <p class="text-slate-400 mt-0.5 leading-snug"><strong class="text-slate-200">WASD/Arrows</strong> move · <strong class="text-slate-200">Click/Drag</strong> dig · <strong class="text-sky-300">Space</strong> Blast · <strong class="text-pink-300">E</strong> Laser · <strong class="text-slate-200">R</strong> Surface</p>
+            <p id="hudControlsHint" class="text-slate-400 mt-0.5 leading-snug"><strong class="text-slate-200">WASD/Arrows</strong> move · <strong class="text-slate-200">Click/Drag</strong> dig · <strong class="text-sky-300">Space</strong> Blast · <strong class="text-pink-300">E</strong> Laser · <strong class="text-emerald-300">Shift</strong> Dash · <strong class="text-amber-300">Q</strong> Sell · <strong class="text-slate-200">R</strong> Surface</p>
           </div>
           <div id="swarmBadge" class="hud-card hidden bg-rose-950/90 border border-rose-500/60 rounded-xl px-2.5 py-1 text-[10px] font-display font-bold text-rose-200 flex items-center justify-between"><span>⚠️ SWARM ACTIVE</span><span id="swarmCountText" class="font-mono-num text-rose-300">0 mobs</span></div>
           <div id="comboBadge" class="hud-card hidden bg-slate-950/90 border border-amber-400/60 rounded-xl px-2.5 py-1">
@@ -122,6 +122,11 @@
           </div>
           <div id="buffContainer" class="flex flex-wrap gap-1"></div>
           <div id="toastBanner" class="hud-card hidden bg-slate-900/95 border border-amber-400/60 text-amber-200 rounded-xl px-3 py-1.5 text-xs font-medium shadow-xl"><span id="toastText"></span></div>
+        </div>
+
+        <div id="swarmTimerBox" class="hud-card hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-slate-950/90 border border-amber-400/50 rounded-xl px-3 py-1 text-[11px] font-display font-bold text-amber-200 flex items-center gap-2 shadow-lg">
+          <span id="swarmTimerLabel">⏳ SWARM IN:</span>
+          <span id="swarmTimerVal" class="font-mono-num text-sky-300">1:00</span>
         </div>
 
         <div id="bossBarBox" class="hud-card hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[270px] sm:w-[360px] bg-slate-950/94 border-2 border-rose-500/75 rounded-2xl px-3.5 py-2">
@@ -141,6 +146,10 @@
           <button id="btnLaser" class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-pink-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
             <div id="laserFill" class="absolute inset-x-0 bottom-0 bg-pink-500/35" style="height: 100%"></div>
             <span class="relative z-10 font-display font-bold text-[11px] text-pink-200">⚡ LASER</span><span id="laserText" class="relative z-10 font-mono-num text-[9px] text-pink-300">READY</span>
+          </button>
+          <button id="btnDash" class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-emerald-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
+            <div id="dashFill" class="absolute inset-x-0 bottom-0 bg-emerald-500/35" style="height: 100%"></div>
+            <span class="relative z-10 font-display font-bold text-[11px] text-emerald-200">💨 DASH</span><span id="dashText" class="relative z-10 font-mono-num text-[9px] text-emerald-300">READY</span>
           </button>
           <button id="btnConveyorToggle" class="hud-card game-btn bg-slate-900/90 border border-slate-600 rounded-2xl px-2.5 py-1.5 flex flex-col items-center justify-center h-[52px] text-[10px] font-display font-bold"><span id="conveyorIcon">📡</span><span id="conveyorLabel" class="font-mono-num text-[9px] text-slate-400">OFF</span></button>
         </div>
@@ -195,7 +204,7 @@
   <div id="gameMenuModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-amber-400/50 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div><h3 class="font-display font-bold text-lg text-amber-300">RIG &amp; GAME MENU</h3><p class="text-[11px] text-slate-400">UI Style · Graphics · Quick Actions · Telemetry</p></div>
+        <div><h3 class="font-display font-bold text-lg text-amber-300">RIG &amp; GAME MENU</h3><p class="text-[11px] text-slate-400">UI Style · Graphics · Keybinds · Quick Actions · Telemetry</p></div>
         <button id="btnCloseGameMenu" class="game-btn bg-slate-800 px-3 py-1 rounded-lg text-xs font-bold border border-slate-700">✕</button>
       </div>
       <div class="space-y-2">
@@ -211,6 +220,13 @@
         <div id="menuGraphicsMount" class="space-y-2"></div>
       </div>
       <div class="space-y-2 border-t border-slate-800 pt-3">
+        <div class="flex items-center justify-between">
+          <div class="text-[11px] font-display font-bold uppercase text-fuchsia-300">Keybinds</div>
+          <button id="btnResetKeybinds" class="game-btn text-[10px] font-display font-bold px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 hover:text-white">Reset Defaults</button>
+        </div>
+        <div id="menuKeybindsMount" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+      </div>
+      <div class="space-y-2 border-t border-slate-800 pt-3">
         <div class="text-[11px] font-display font-bold uppercase text-emerald-300">Quick Rig Actions</div>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-display font-bold">
           <button id="menuActionSurface" class="game-btn bg-sky-600/25 border border-sky-400/50 text-sky-200 py-2 px-3 rounded-xl">🛸 Surface</button>
@@ -218,9 +234,8 @@
           <button id="menuActionReseed" class="game-btn bg-amber-600/25 border border-amber-400/50 text-amber-200 py-2 px-3 rounded-xl">🎲 New Seed</button>
           <button id="menuActionPanel" class="game-btn bg-slate-800 border border-slate-600 text-slate-100 py-2 px-3 rounded-xl">📋 Toggle Panel</button>
           <button id="menuActionSave" class="game-btn bg-slate-800 border border-slate-600 text-slate-100 py-2 px-3 rounded-xl">💾 Save Game</button>
-          <button id="menuActionPatch" class="game-btn bg-fuchsia-600/25 border border-fuchsia-400/50 text-fuchsia-200 py-2 px-3 rounded-xl">📜 Patch 
-Notes</button>
-<button id="menuActionResetProfile" class="game-btn bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 py-2 px-3 rounded-xl">🗑️ Reset Profile</button>
+          <button id="menuActionPatch" class="game-btn bg-fuchsia-600/25 border border-fuchsia-400/50 text-fuchsia-200 py-2 px-3 rounded-xl">📜 Patch Notes</button>
+          <button id="menuActionResetProfile" class="game-btn bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 py-2 px-3 rounded-xl">🗑️ Reset Profile</button>
         </div>
       </div>
       <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 grid grid-cols-2 gap-2 text-[11px] font-mono-num">
@@ -264,7 +279,7 @@ Notes</button>
   <!-- PATCH NOTES MODAL -->
   <div id="patchModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-fuchsia-400/50 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
-      <div class="flex items-center justify-between"><h3 id="patchTitle" class="font-display font-bold text-lg text-fuchsia-200">What's New in v1.2.0</h3><span class="text-2xl">🚀</span></div>
+      <div class="flex items-center justify-between"><h3 id="patchTitle" class="font-display font-bold text-lg text-fuchsia-200">What's New in v1.3.0</h3><span class="text-2xl">🚀</span></div>
       <ul id="patchNotesList" class="text-xs text-slate-200 space-y-1.5 list-disc list-inside max-h-60 overflow-y-auto custom-scroll"></ul>
       <button id="btnClosePatch" class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs">GOT IT</button>
     </div>
@@ -307,3 +322,6 @@ Notes</button>
   </script>
 </body>
 </html>
+```[cite: 21]
+
+Ready for the next file whenever you want to paste it!
