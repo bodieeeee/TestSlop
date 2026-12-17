@@ -1926,9 +1926,27 @@
     document.getElementById('btnTreeReset').addEventListener('click', () => { treeView = { x: 0, y: 0, zoom: 0.84, dragging: false, lastX: 0, lastY: 0 }; applyTreeTransform(); });
 
     document.getElementById('btnSaveNow').addEventListener('click', () => saveGame(false));
-    document.getElementById('btnWipeSave').addEventListener('click', () => {
-      localStorage.removeItem(SAVE_KEY); state = createInitialState(); tiles.clear(); exploredTiles.clear(); bosses.length = 0; mobs.length = 0; drones.length = 0; checkedBossBuckets.clear(); applyUiMode('industrial'); returnToSurface(); updateHUD();
-    });
+    function resetProfile() {
+  if (!confirm('Reset your entire profile and start from scratch? This wipes Cash, Prestiges, Rebirths, Shards, Relics, Skills, and your Ore Index.')) return;
+  localStorage.removeItem(SAVE_KEY);
+  localStorage.removeItem('drill_last_seen_patch');
+  state = createInitialState();
+  tiles.clear();
+  exploredTiles.clear();
+  bosses.length = 0;
+  mobs.length = 0;
+  drones.length = 0;
+  checkedBossBuckets.clear();
+  applyUiMode('industrial');
+  returnToSurface();
+  saveGame(true);
+  updateHUD();
+  document.getElementById('gameMenuModal').classList.add('hidden');
+  showToast('Profile reset! Starting fresh from scratch.');
+}
+
+document.getElementById('btnWipeSave').addEventListener('click', resetProfile);
+document.getElementById('menuActionResetProfile')?.addEventListener('click', resetProfile);
     document.getElementById('btnExportSave').addEventListener('click', () => {
       const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
       document.getElementById('saveCodeBox').value = code; document.getElementById('saveCodeBox').select(); document.execCommand('copy'); showToast('Save code exported & copied!');
