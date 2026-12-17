@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Subterranean Drill — Overdrive v1.3.0</title>
+  <title>Subterranean Drill — Overdrive v1.4.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,46 +17,49 @@
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.5); border-radius: 9999px; }
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.5); border-radius: 9999px; }
-    .game-btn { transition: transform 110ms ease, filter 150ms ease, box-shadow 150ms ease; }
+    .game-btn { transition: transform 80ms ease, background-color 100ms ease, border-color 100ms ease; }
     .game-btn:hover:not(:disabled) { transform: translateY(-1px); }
     .game-btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
     .game-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .drawer-tab { position: relative; overflow: hidden; transition: transform 140ms ease, border-color 160ms ease, color 160ms ease; }
-    .drawer-tab.is-active { background: linear-gradient(135deg, rgba(245,158,11,0.24), rgba(217,70,239,0.16)); color: #fde68a; border-color: rgba(251,191,36,0.65); }
-    .rig-card { transition: transform 150ms ease, border-color 160ms ease, background-color 160ms ease; }
-    .rig-card:hover { transform: translateX(-2px); background-color: rgba(15,23,42,0.98); }
+    .nav-tab { position: relative; transition: background-color 90ms ease, border-color 90ms ease, color 90ms ease; }
+    .nav-tab.is-active { background: linear-gradient(135deg, rgba(245,158,11,0.26), rgba(217,70,239,0.18)); color: #fde68a; border-color: rgba(251,191,36,0.75); }
+    .nav-dot { position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 9999px; display: none; }
+    .nav-dot.show { display: block; }
+    .rig-card { background-color: rgba(15,23,42,0.92); transition: border-color 100ms ease, background-color 100ms ease; }
+    .rig-card:hover { background-color: rgba(15,23,42,0.99); }
     #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-    body.ui-drawer-mode #sideDrawer:not(.force-open) { display: none !important; }
-    body:not(.ui-drawer-mode) #sideDrawer.drawer-hidden { display: none !important; }
-    body.ui-minimal header, body.ui-minimal #sideDrawer, body.ui-minimal #canvasContainer .hud-card { background-color: rgba(9,13,22,0.62) !important; backdrop-filter: blur(6px); }
+    body.ui-minimal header, body.ui-minimal #topNavBar, body.ui-minimal #canvasContainer .hud-card { background-color: rgba(9,13,22,0.72) !important; }
     @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(56,189,248,0.75); } 70% { box-shadow: 0 0 0 9px rgba(56,189,248,0); } 100% { box-shadow: 0 0 0 0 rgba(56,189,248,0); } }
     .pulse-ready { animation: pulse-ring 1.5s infinite; }
     @keyframes laser-ring { 0% { box-shadow: 0 0 0 0 rgba(244,114,182,0.75); } 70% { box-shadow: 0 0 0 9px rgba(244,114,182,0); } 100% { box-shadow: 0 0 0 0 rgba(244,114,182,0); } }
     .laser-ready { animation: laser-ring 1.5s infinite; }
-    @keyframes shard-glow { 0%, 100% { box-shadow: 0 0 12px rgba(217,70,239,0.45); } 50% { box-shadow: 0 0 22px rgba(217,70,239,0.85); } }
-    .shard-btn-glow { animation: shard-glow 2.2s ease-in-out infinite; }
+    @keyframes market-alert { 0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0.85); } 50% { box-shadow: 0 0 12px rgba(52,211,153,0.95); } }
+    .market-alert-glow { animation: market-alert 1.2s ease-in-out infinite; border-color: rgba(52,211,153,0.95) !important; color: #a7f3d0 !important; }
+    @keyframes shard-glow { 0%, 100% { box-shadow: 0 0 8px rgba(217,70,239,0.35); } 50% { box-shadow: 0 0 16px rgba(217,70,239,0.7); } }
+    .shard-btn-glow { animation: shard-glow 2.4s ease-in-out infinite; }
   </style>
 </head>
 <body class="ui-industrial bg-slate-950 text-slate-100 overflow-hidden">
   <!-- LOADING SCREEN -->
-  <div id="loadingScreen" class="fixed inset-0 z-[100] bg-slate-950 flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+  <div id="loadingScreen" class="fixed inset-0 z-[100] bg-slate-950 flex flex-col items-center justify-center p-6 transition-opacity duration-300">
     <div class="flex flex-col items-center text-center max-w-md w-full">
       <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-fuchsia-600 p-0.5 mb-5">
         <div class="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center text-4xl">⛏️</div>
       </div>
       <h1 class="font-display font-bold text-3xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-sky-300 to-fuchsia-300">SUBTERRANEAN DRILL</h1>
-      <div class="mt-2 px-3.5 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/40 text-fuchsia-200 font-display font-bold text-xs tracking-widest uppercase">Slopped by Bodie</div>
+      <div class="mt-2 px-3.5 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/40 text-fuchsia-200 font-display font-bold text-xs tracking-widest uppercase">Overdrive v1.4.1</div>
       <div class="w-full h-2.5 bg-slate-900 border border-slate-700 rounded-full overflow-hidden mt-7">
-        <div id="loadingBar" class="h-full bg-gradient-to-r from-amber-400 via-sky-400 to-fuchsia-500 transition-all duration-300" style="width: 15%"></div>
+        <div id="loadingBar" class="h-full bg-gradient-to-r from-amber-400 via-sky-400 to-fuchsia-500 transition-all duration-200" style="width: 15%"></div>
       </div>
-      <p id="loadingStatus" class="text-[11px] font-mono-num text-slate-400 mt-2.5">Initializing drill rig...</p>
+      <p id="loadingStatus" class="text-[11px] font-mono-num text-slate-400 mt-2.5">Initializing drill rig &amp; ore exchange...</p>
     </div>
   </div>
 
   <div id="app" class="relative w-full h-full flex flex-col overflow-hidden">
-    <header class="z-20 w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-700/75 px-2 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shadow-xl">
+    <!-- TOP STAT HEADER -->
+    <header class="z-30 w-full bg-slate-900/95 border-b border-slate-700/70 px-2 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <button id="btnQuickWorlds" class="game-btn flex items-center gap-2 bg-slate-950/90 hover:bg-slate-800 border border-amber-400/40 px-2.5 py-1 rounded-xl text-left">
+        <button id="btnQuickWorlds" class="game-btn flex items-center gap-2 bg-slate-950 hover:bg-slate-800 border border-amber-400/40 px-2.5 py-1 rounded-xl text-left">
           <span id="hudWorldIcon" class="text-lg leading-none">🌍</span>
           <div>
             <div class="flex items-center gap-1.5">
@@ -66,25 +69,28 @@
             <div class="text-[10px] font-mono-num text-slate-300 mt-0.5">D:<strong id="hudDepth" class="text-sky-300">0m</strong> <span class="text-slate-600 mx-1">|</span> MAX:<strong id="hudMaxDepth" class="text-emerald-300">0m</strong></div>
           </div>
         </button>
-        <button id="btnOpenSkillOverlay" class="game-btn shard-btn-glow flex items-center gap-1.5 bg-gradient-to-r from-fuchsia-600/30 to-purple-600/30 border border-fuchsia-400/70 text-fuchsia-100 px-3 py-1.5 rounded-xl font-display font-bold text-xs">
-          <span>✦</span><span>SKILL TREES</span><span id="hudCores" class="font-mono-num bg-fuchsia-950/90 text-fuchsia-200 px-1.5 py-0.5 rounded-md text-[10px]">0</span>
-        </button>
         <button id="btnQuickPrestige" class="game-btn hidden md:flex items-center gap-1.5 bg-amber-500/15 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-xl text-left">
           <div class="leading-tight"><div class="font-mono-num text-xs font-bold text-amber-300"><span id="hudRigTier">Mk.I</span> <span id="hudRebirthTag" class="text-fuchsia-300"></span></div><div class="text-[9px] font-mono-num text-emerald-300" id="hudRigSize">1×1 · 1x DMG</div></div>
         </button>
+        <!-- LIVE MARKET TICKER PILL (Discovered ores only) -->
+        <button id="btnMarketTicker" class="game-btn hidden sm:flex items-center gap-1.5 bg-slate-950 border border-emerald-500/40 hover:border-emerald-400 px-2.5 py-1 rounded-xl text-[10px] font-mono-num text-emerald-200">
+          <span id="tickerIcon">📈</span>
+          <span id="tickerText">MARKET · DISCOVER ORES</span>
+        </button>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <div class="bg-slate-950/90 border border-rose-500/40 px-2 py-1 rounded-xl min-w-[76px]">
+        <div class="bg-slate-950 border border-rose-500/40 px-2 py-1 rounded-xl min-w-[74px]">
           <div class="flex justify-between text-[9px] font-mono-num text-rose-200 leading-none mb-0.5"><span>HP</span><span id="hudHpText">110/110</span></div>
           <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-500 to-emerald-400" style="width: 100%"></div></div>
         </div>
-        <div class="bg-slate-950/90 border border-orange-500/35 px-2 py-1 rounded-xl min-w-[66px]">
+        <div class="bg-slate-950 border border-orange-500/35 px-2 py-1 rounded-xl min-w-[62px]">
           <div class="flex justify-between text-[9px] font-mono-num text-orange-200 leading-none mb-0.5"><span>HEAT</span><span id="hudHeatText">0%</span></div>
           <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="hudHeatBar" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-rose-500" style="width: 0%"></div></div>
         </div>
-        <div class="bg-slate-950/90 border border-emerald-500/40 px-2.5 py-1 rounded-xl flex items-center gap-1"><span class="text-emerald-400 text-xs font-bold">$</span><div id="hudCash" class="font-mono-num font-bold text-xs text-emerald-300">0</div></div>
-        <div class="bg-slate-950/90 border border-amber-500/35 px-2 py-1 rounded-xl flex items-center gap-1.5 min-w-[80px]">
-          <div class="flex-1"><div class="flex justify-between text-[9px] font-mono-num text-slate-200 leading-none mb-0.5"><span id="hudCargoVal">0/16</span></div><div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="hudCargoBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500" style="width: 0%"></div></div></div>
+        <div class="bg-slate-950 border border-emerald-500/40 px-2.5 py-1 rounded-xl flex items-center gap-1"><span class="text-emerald-400 text-xs font-bold">$</span><div id="hudCash" class="font-mono-num font-bold text-xs text-emerald-300">0</div></div>
+        <div class="bg-slate-950 border border-fuchsia-500/40 px-2 py-1 rounded-xl flex items-center gap-1 text-xs font-mono-num text-fuchsia-200"><span>✦</span><span id="hudCores">0</span></div>
+        <div class="bg-slate-950 border border-amber-500/40 px-2.5 py-1 rounded-xl flex items-center gap-1.5 min-w-[92px]">
+          <div class="flex-1"><div class="flex justify-between text-[9px] font-mono-num text-amber-200 leading-none mb-0.5"><span>CARGO</span><span id="hudCargoVal">0/16</span></div><div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="hudCargoBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500" style="width: 0%"></div></div></div>
         </div>
         <button id="btnSurfaceReturn" class="game-btn bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-xs px-2.5 py-1.5 rounded-xl border border-sky-300/40">▲ Surface</button>
         <button id="btnOpenMenu" class="game-btn bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 font-display font-bold text-xs px-2.5 py-1.5 rounded-xl border border-amber-200/60">☰ Menu</button>
@@ -92,28 +98,44 @@
       </div>
     </header>
 
-    <div class="relative flex-1 w-full h-full overflow-hidden flex">
-      <main id="canvasContainer" class="relative flex-1 w-full h-full overflow-hidden bg-slate-950">
+    <!-- TOP NAVIGATION BAR -->
+    <nav id="topNavBar" class="z-20 w-full bg-slate-950 border-b border-slate-800 px-2 py-1 flex items-center gap-1 overflow-x-auto custom-scroll text-[11px] font-display font-bold">
+      <button data-tab="play" class="nav-tab is-active game-btn shrink-0 px-3 py-1.5 rounded-lg border border-amber-400/40 text-amber-200">⛏️ PLAY</button>
+      <button data-tab="upgrades" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">⚡ Upgrades<span id="dot-upgrades" class="nav-dot bg-amber-400"></span></button>
+      <button data-tab="market" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">📈 Market &amp; Vault<span id="dot-market" class="nav-dot bg-emerald-400"></span></button>
+      <button data-tab="drones" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">🤖 Bots<span id="dot-drones" class="nav-dot bg-purple-400"></span></button>
+      <button data-tab="relics" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">🏺 Relics</button>
+      <button id="btnOpenSkillOverlay" class="nav-tab shard-btn-glow game-btn shrink-0 px-3 py-1.5 rounded-lg border border-fuchsia-400/60 bg-fuchsia-600/20 text-fuchsia-200">✦ Skills<span id="dot-skills" class="nav-dot bg-fuchsia-400"></span></button>
+      <button data-tab="index" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">📖 Index</button>
+      <button data-tab="quests" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">🎯 Quests<span id="dot-quests" class="nav-dot bg-emerald-400"></span></button>
+      <button data-tab="worlds" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">🌌 Worlds</button>
+      <button data-tab="prestige" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">♻️ Prestige<span id="dot-prestige" class="nav-dot bg-sky-400"></span></button>
+      <button data-tab="save" class="nav-tab game-btn shrink-0 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300">💾 Save</button>
+    </nav>
+
+    <!-- FULL-SCREEN PLAYFIELD + FULL-PAGE OVERLAYS -->
+    <div class="relative flex-1 w-full h-full overflow-hidden">
+      <main id="canvasContainer" class="relative w-full h-full overflow-hidden bg-slate-950">
         <canvas id="gameCanvas"></canvas>
 
-        <!-- TERRARIA-STYLE TOP-RIGHT MINIMAP -->
-        <div id="minimapPanel" class="hud-card absolute top-2.5 right-2.5 z-20 flex flex-col items-end gap-1 pointer-events-auto">
-          <div class="relative rounded-xl border-2 border-amber-400/70 bg-slate-950/95 shadow-[0_8px_24px_rgba(0,0,0,0.75)] overflow-hidden">
+        <!-- TOP-RIGHT MINIMAP -->
+        <div id="minimapPanel" class="hud-card absolute top-2.5 right-2.5 z-10 flex flex-col items-end gap-1 pointer-events-auto">
+          <div class="relative rounded-xl border-2 border-amber-400/70 bg-slate-950/95 shadow-lg overflow-hidden">
             <canvas id="minimapCanvas" width="150" height="150" class="block" style="image-rendering: pixelated;"></canvas>
             <div class="absolute bottom-1 right-1 flex flex-col gap-1">
-              <button id="btnMinimapZoomIn" class="w-5 h-5 rounded bg-slate-900/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold leading-none text-amber-300">+</button>
-              <button id="btnMinimapZoomOut" class="w-5 h-5 rounded bg-slate-900/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold leading-none text-amber-300">−</button>
+              <button id="btnMinimapZoomIn" class="w-5 h-5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold leading-none text-amber-300">+</button>
+              <button id="btnMinimapZoomOut" class="w-5 h-5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold leading-none text-amber-300">−</button>
             </div>
           </div>
-          <div id="minimapCoords" class="text-[10px] font-mono-num text-slate-200 bg-slate-950/85 border border-slate-700/70 rounded-lg px-2 py-0.5">0ft E · 0ft Deep</div>
+          <div id="minimapCoords" class="text-[10px] font-mono-num text-slate-200 bg-slate-950/90 border border-slate-700/70 rounded-lg px-2 py-0.5">0ft E · 0ft Deep</div>
         </div>
 
-        <button id="updateBtn" style="display:none;" class="absolute bottom-20 right-3 z-30 game-btn px-3.5 py-2 bg-emerald-500 text-emerald-950 font-display font-bold text-xs rounded-xl border-2 border-emerald-200 shadow-lg">Update Available</button>
+        <button id="updateBtn" style="display:none;" class="absolute bottom-20 right-3 z-20 game-btn px-3.5 py-2 bg-emerald-500 text-emerald-950 font-display font-bold text-xs rounded-xl border-2 border-emerald-200 shadow-lg">Update Available</button>
 
-        <div class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 max-w-[265px]">
-          <div class="hud-card bg-slate-900/80 border border-slate-700/60 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-300">
+        <div class="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 max-w-[290px]">
+          <div class="hud-card bg-slate-900/85 border border-slate-700/60 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-300">
             <div class="flex items-center justify-between gap-2"><span class="font-bold text-amber-300 uppercase">Controls</span><span id="hudBiomeTag" class="text-[9px] font-mono-num text-sky-300">TERRA · E1</span></div>
-            <p id="hudControlsHint" class="text-slate-400 mt-0.5 leading-snug"><strong class="text-slate-200">WASD/Arrows</strong> move · <strong class="text-slate-200">Click/Drag</strong> dig · <strong class="text-sky-300">Space</strong> Blast · <strong class="text-pink-300">E</strong> Laser · <strong class="text-emerald-300">Shift</strong> Dash · <strong class="text-amber-300">Q</strong> Sell · <strong class="text-slate-200">R</strong> Surface</p>
+            <p id="hudControlsHint" class="text-slate-400 mt-0.5 leading-snug"><strong class="text-slate-200">WASD/Arrows</strong> move · <strong class="text-slate-200">Click/Drag</strong> dig · <strong class="text-sky-300">Space</strong> Blast · <strong class="text-pink-300">E</strong> Laser · <strong class="text-emerald-300">Shift</strong> Dash · <strong class="text-amber-300">Q</strong> Sell · <strong class="text-indigo-300">B</strong> Stash · <strong class="text-slate-200">R</strong> Surface</p>
           </div>
           <div id="swarmBadge" class="hud-card hidden bg-rose-950/90 border border-rose-500/60 rounded-xl px-2.5 py-1 text-[10px] font-display font-bold text-rose-200 flex items-center justify-between"><span>⚠️ SWARM ACTIVE</span><span id="swarmCountText" class="font-mono-num text-rose-300">0 mobs</span></div>
           <div id="comboBadge" class="hud-card hidden bg-slate-950/90 border border-amber-400/60 rounded-xl px-2.5 py-1">
@@ -129,29 +151,31 @@
           <span id="swarmTimerVal" class="font-mono-num text-sky-300">1:00</span>
         </div>
 
-        <div id="bossBarBox" class="hud-card hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[270px] sm:w-[360px] bg-slate-950/94 border-2 border-rose-500/75 rounded-2xl px-3.5 py-2">
+        <div id="bossBarBox" class="hud-card hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 w-[270px] sm:w-[360px] bg-slate-950/95 border-2 border-rose-500/75 rounded-2xl px-3.5 py-2">
           <div class="flex items-center justify-between text-xs font-display font-bold mb-1"><span class="text-rose-300">👑 <span id="bossName">BOSS</span></span><span id="bossHpText" class="font-mono-num text-slate-100">0 / 0</span></div>
           <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden"><div id="bossHpFill" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400" style="width: 100%"></div></div>
         </div>
 
+        <!-- BOTTOM QUICK ACTION & VISIBLE CARGO BAR -->
         <div class="absolute bottom-3 left-3 z-10 flex items-end gap-2 max-w-[calc(100%-1.5rem)] flex-wrap">
-          <div class="hud-card bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2 flex items-center gap-2 max-w-[230px] sm:max-w-sm">
-            <div id="cargoSlots" class="flex items-center gap-1 overflow-x-auto custom-scroll py-0.5 min-w-[64px]"><span class="text-[11px] text-slate-400 italic px-1">Empty</span></div>
+          <div class="hud-card bg-slate-900/95 border border-amber-400/45 rounded-2xl p-2 flex items-center gap-2 max-w-[360px] sm:max-w-lg shadow-lg">
+            <div id="cargoSlots" class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-0.5 min-w-[92px]"><span class="text-[11px] text-slate-400 italic px-1">Cargo Empty</span></div>
+            <button id="btnStashNow" disabled class="game-btn shrink-0 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 text-white font-display font-bold text-[10px] px-2.5 py-1.5 rounded-xl flex flex-col items-center leading-tight"><span>STASH</span><span id="stashCountPreview" class="font-mono-num text-[9px] text-indigo-100">0/40</span></button>
             <button id="btnSellNow" disabled class="game-btn shrink-0 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 text-white font-display font-bold text-[10px] px-2.5 py-1.5 rounded-xl flex flex-col items-center leading-tight"><span>SELL</span><span id="sellValuePreview" class="font-mono-num text-[9px] text-emerald-100">$0</span></button>
           </div>
-          <button id="btnBlast" class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-sky-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
+          <button id="btnBlast" class="hud-card game-btn relative overflow-hidden bg-slate-900/95 border-2 border-sky-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
             <div id="blastFill" class="absolute inset-x-0 bottom-0 bg-sky-500/35" style="height: 100%"></div>
             <span class="relative z-10 font-display font-bold text-[11px] text-sky-200">💥 BLAST</span><span id="blastText" class="relative z-10 font-mono-num text-[9px] text-sky-300">READY</span>
           </button>
-          <button id="btnLaser" class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-pink-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
+          <button id="btnLaser" class="hud-card game-btn relative overflow-hidden bg-slate-900/95 border-2 border-pink-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
             <div id="laserFill" class="absolute inset-x-0 bottom-0 bg-pink-500/35" style="height: 100%"></div>
             <span class="relative z-10 font-display font-bold text-[11px] text-pink-200">⚡ LASER</span><span id="laserText" class="relative z-10 font-mono-num text-[9px] text-pink-300">READY</span>
           </button>
-          <button id="btnDash" class="hud-card game-btn relative overflow-hidden bg-slate-900/92 border-2 border-emerald-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
+          <button id="btnDash" class="hud-card game-btn relative overflow-hidden bg-slate-900/95 border-2 border-emerald-400/55 rounded-2xl px-3 py-1.5 flex flex-col items-center justify-center min-w-[74px] h-[52px]">
             <div id="dashFill" class="absolute inset-x-0 bottom-0 bg-emerald-500/35" style="height: 100%"></div>
             <span class="relative z-10 font-display font-bold text-[11px] text-emerald-200">💨 DASH</span><span id="dashText" class="relative z-10 font-mono-num text-[9px] text-emerald-300">READY</span>
           </button>
-          <button id="btnConveyorToggle" class="hud-card game-btn bg-slate-900/90 border border-slate-600 rounded-2xl px-2.5 py-1.5 flex flex-col items-center justify-center h-[52px] text-[10px] font-display font-bold"><span id="conveyorIcon">📡</span><span id="conveyorLabel" class="font-mono-num text-[9px] text-slate-400">OFF</span></button>
+          <button id="btnConveyorToggle" class="hud-card game-btn bg-slate-900/95 border border-slate-600 rounded-2xl px-2.5 py-1.5 flex flex-col items-center justify-center h-[52px] text-[10px] font-display font-bold"><span id="conveyorIcon">📡</span><span id="conveyorLabel" class="font-mono-num text-[9px] text-slate-400">OFF</span></button>
         </div>
 
         <div id="touchControls" class="sm:hidden absolute bottom-20 right-3 z-10 grid grid-cols-3 gap-1.5 w-32 h-32 opacity-90">
@@ -161,47 +185,51 @@
         </div>
       </main>
 
-      <aside id="sideDrawer" class="w-full max-w-[400px] sm:w-[375px] bg-slate-900/97 border-l border-slate-700/80 flex flex-col shadow-2xl">
-        <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between">
-          <div><h2 class="font-display font-bold text-sm text-amber-300">RIG COMMAND CENTER</h2><p class="text-[10px] text-slate-400">Upgrades · Bots · Relics · Index · 25 Worlds</p></div>
-          <button id="btnCloseDrawer" class="game-btn bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg text-xs border border-slate-700">✕</button>
-        </div>
-        <nav class="grid grid-cols-4 gap-1 p-2 bg-slate-950/85 border-b border-slate-800 text-[10px] font-display font-bold">
-          <button data-tab="upgrades" class="drawer-tab is-active py-1.5 rounded-lg text-amber-300 border border-amber-400/40">⚡ Upgrades</button>
-          <button data-tab="drones" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">🤖 Bots</button>
-          <button data-tab="relics" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">🏺 Relics</button>
-          <button data-tab="index" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">📖 Index</button>
-          <button data-tab="quests" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">🎯 Quests</button>
-          <button data-tab="worlds" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">🌌 Worlds</button>
-          <button data-tab="prestige" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">✦ Prestige</button>
-          <button data-tab="save" class="drawer-tab py-1.5 rounded-lg bg-slate-800/75 text-slate-300 border border-slate-700/60">💾 Save</button>
-        </nav>
-        <div id="tab-upgrades" class="tab-panel flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
-        <div id="tab-drones" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
-        <div id="tab-relics" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
-        <div id="tab-index" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
-        <div id="tab-quests" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
-        <div id="tab-worlds" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
-        <div id="tab-prestige" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-3"></div>
-        <div id="tab-save" class="tab-panel hidden flex-1 overflow-y-auto custom-scroll p-3 space-y-3">
-          <div class="rig-card bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between"><h3 class="font-display font-bold text-sm text-amber-300">💾 Save &amp; Backup</h3><button id="btnOpenPatchNotes" class="game-btn text-[10px] font-display font-bold px-2 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40">Patch Notes</button></div>
-            <p class="text-[11px] text-slate-400">Autosaves every 5 seconds. Map Seed: <strong id="hudMapSeed" class="font-mono-num text-sky-300">—</strong></p>
-            <div class="grid grid-cols-2 gap-2"><button id="btnSaveNow" class="game-btn bg-emerald-600 text-white py-2 rounded-xl text-xs font-bold">Save Now</button><button id="btnWipeSave" class="game-btn bg-rose-950/80 text-rose-200 py-2 rounded-xl text-xs font-bold border border-rose-700/50">Wipe Save</button></div>
-            <div id="saveStatusText" class="text-[10px] font-mono-num text-slate-400">Ready.</div>
+      <!-- FAST FULL-WIDTH PAGE OVERLAY -->
+      <section id="pageOverlay" class="hidden absolute inset-0 bg-slate-950/97 flex flex-col overflow-hidden" style="z-index: 25;">
+        <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900 flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-3">
+            <h2 id="pageTitle" class="font-display font-bold text-base sm:text-lg text-amber-300 tracking-wide">UPGRADES</h2>
+            <div id="buyAmountBar" class="hidden flex items-center bg-slate-950 border border-slate-700 rounded-lg overflow-hidden text-[10px] font-mono-num font-bold">
+              <button data-buy="1" class="buy-amt-btn px-2.5 py-1 bg-amber-500 text-slate-950">x1</button>
+              <button data-buy="10" class="buy-amt-btn px-2.5 py-1 text-slate-300 hover:bg-slate-800">x10</button>
+              <button data-buy="max" class="buy-amt-btn px-2.5 py-1 text-slate-300 hover:bg-slate-800">MAX</button>
+            </div>
           </div>
-          <div class="rig-card bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-            <h3 class="font-display font-bold text-xs text-sky-300 uppercase">Export / Import Code</h3>
-            <textarea id="saveCodeBox" rows="4" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-[10px] font-mono-num text-slate-200"></textarea>
-            <div class="grid grid-cols-2 gap-2"><button id="btnExportSave" class="game-btn bg-sky-600 text-white py-2 rounded-xl text-xs font-bold">Export &amp; Copy</button><button id="btnImportSave" class="game-btn bg-amber-600 text-slate-950 py-2 rounded-xl text-xs font-bold">Import Code</button></div>
+          <button id="btnClosePage" class="game-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl text-xs font-display font-bold border border-slate-600">✕ Back to Dig (Esc)</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto custom-scroll p-3 sm:p-5">
+          <div class="max-w-6xl mx-auto">
+            <div id="tab-upgrades" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+            <div id="tab-market" class="tab-panel hidden space-y-4"></div>
+            <div id="tab-drones" class="tab-panel hidden space-y-3"></div>
+            <div id="tab-relics" class="tab-panel hidden space-y-3"></div>
+            <div id="tab-index" class="tab-panel hidden space-y-3"></div>
+            <div id="tab-quests" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+            <div id="tab-worlds" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+            <div id="tab-prestige" class="tab-panel hidden max-w-3xl mx-auto space-y-3"></div>
+            <div id="tab-save" class="tab-panel hidden max-w-2xl mx-auto space-y-3">
+              <div class="rig-card border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between"><h3 class="font-display font-bold text-sm text-amber-300">💾 Save &amp; Backup</h3><button id="btnOpenPatchNotes" class="game-btn text-[10px] font-display font-bold px-2.5 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40">Patch Notes</button></div>
+                <p class="text-[11px] text-slate-400">Autosaves every 5 seconds. Map Seed: <strong id="hudMapSeed" class="font-mono-num text-sky-300">—</strong></p>
+                <div class="grid grid-cols-2 gap-2"><button id="btnSaveNow" class="game-btn bg-emerald-600 text-white py-2 rounded-xl text-xs font-bold">Save Now</button><button id="btnWipeSave" class="game-btn bg-rose-950/80 text-rose-200 py-2 rounded-xl text-xs font-bold border border-rose-700/50">Wipe Save</button></div>
+                <div id="saveStatusText" class="text-[10px] font-mono-num text-slate-400">Ready.</div>
+              </div>
+              <div class="rig-card border border-slate-800 rounded-2xl p-4 space-y-2">
+                <h3 class="font-display font-bold text-xs text-sky-300 uppercase">Export / Import Code</h3>
+                <textarea id="saveCodeBox" rows="4" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-[10px] font-mono-num text-slate-200"></textarea>
+                <div class="grid grid-cols-2 gap-2"><button id="btnExportSave" class="game-btn bg-sky-600 text-white py-2 rounded-xl text-xs font-bold">Export &amp; Copy</button><button id="btnImportSave" class="game-btn bg-amber-600 text-slate-950 py-2 rounded-xl text-xs font-bold">Import Code</button></div>
+              </div>
+            </div>
           </div>
         </div>
-      </aside>
+      </section>
     </div>
   </div>
 
   <!-- GAME & RIG MENU MODAL -->
-  <div id="gameMenuModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="gameMenuModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-amber-400/50 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div><h3 class="font-display font-bold text-lg text-amber-300">RIG &amp; GAME MENU</h3><p class="text-[11px] text-slate-400">UI Style · Graphics · Keybinds · Quick Actions · Telemetry</p></div>
@@ -209,9 +237,8 @@
       </div>
       <div class="space-y-2">
         <div class="text-[11px] font-display font-bold uppercase text-sky-300">Interface Style</div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button data-ui="industrial" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-amber-400/50"><div class="font-display font-bold text-xs text-amber-300">Industrial HUD</div><div class="text-[10px] text-slate-400">Full command bar.</div></button>
-          <button data-ui="drawer" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-slate-700"><div class="font-display font-bold text-xs text-sky-300">Collapsible Drawer</div><div class="text-[10px] text-slate-400">Toggleable panel.</div></button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button data-ui="industrial" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-amber-400/50"><div class="font-display font-bold text-xs text-amber-300">Solid HUD</div><div class="text-[10px] text-slate-400">Crisp high-contrast bar.</div></button>
           <button data-ui="minimal" class="ui-style-btn game-btn text-left p-2.5 rounded-xl bg-slate-950 border border-slate-700"><div class="font-display font-bold text-xs text-fuchsia-300">Minimalist</div><div class="text-[10px] text-slate-400">Translucent HUD.</div></button>
         </div>
       </div>
@@ -232,13 +259,12 @@
           <button id="menuActionSurface" class="game-btn bg-sky-600/25 border border-sky-400/50 text-sky-200 py-2 px-3 rounded-xl">🛸 Surface</button>
           <button id="menuActionSell" class="game-btn bg-emerald-600/25 border border-emerald-400/50 text-emerald-200 py-2 px-3 rounded-xl">💰 Sell Cargo</button>
           <button id="menuActionReseed" class="game-btn bg-amber-600/25 border border-amber-400/50 text-amber-200 py-2 px-3 rounded-xl">🎲 New Seed</button>
-          <button id="menuActionPanel" class="game-btn bg-slate-800 border border-slate-600 text-slate-100 py-2 px-3 rounded-xl">📋 Toggle Panel</button>
           <button id="menuActionSave" class="game-btn bg-slate-800 border border-slate-600 text-slate-100 py-2 px-3 rounded-xl">💾 Save Game</button>
           <button id="menuActionPatch" class="game-btn bg-fuchsia-600/25 border border-fuchsia-400/50 text-fuchsia-200 py-2 px-3 rounded-xl">📜 Patch Notes</button>
           <button id="menuActionResetProfile" class="game-btn bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 py-2 px-3 rounded-xl">🗑️ Reset Profile</button>
         </div>
       </div>
-      <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 grid grid-cols-2 gap-2 text-[11px] font-mono-num">
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 grid grid-cols-2 gap-2 text-[11px] font-mono-num">
         <div><span class="text-slate-400">Drill DMG:</span> <strong id="menuStatDmg" class="text-amber-300">0</strong></div>
         <div><span class="text-slate-400">Boss Scale:</span> <strong id="menuStatBossScale" class="text-rose-300">1.0x</strong></div>
         <div><span class="text-slate-400">Rebirth Mult:</span> <strong id="menuStatRebirthMult" class="text-emerald-300">1.0x</strong></div>
@@ -250,8 +276,8 @@
   </div>
 
   <!-- SKILL TREES OVERLAY -->
-  <div id="skillOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md flex flex-col">
-    <div class="px-4 py-2.5 bg-slate-900/95 border-b border-fuchsia-500/40 flex flex-wrap items-center justify-between gap-2">
+  <div id="skillOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/96 flex flex-col">
+    <div class="px-4 py-2.5 bg-slate-900 border-b border-fuchsia-500/40 flex flex-wrap items-center justify-between gap-2">
       <div><h2 class="font-display font-bold text-base text-fuchsia-200 leading-none">SPECIALIZED CORE SKILL TREES (48 NODES)</h2><p class="text-[11px] text-slate-400 mt-0.5">Drag to pan · Scroll to zoom · Click a node to upgrade</p></div>
       <div class="flex items-center gap-2">
         <div class="bg-slate-950 border border-fuchsia-400/50 rounded-xl px-3 py-1.5 font-mono-num text-sm font-bold text-fuchsia-300">✦ <span id="overlayCoresCount">0</span> Shards</div>
@@ -264,7 +290,7 @@
         <button id="btnCloseSkillOverlay" class="game-btn bg-slate-800 border border-slate-600 px-3.5 py-1.5 rounded-xl font-display font-bold text-xs">✕ CLOSE</button>
       </div>
     </div>
-    <div class="px-4 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto text-xs font-display font-bold">
+    <div class="px-4 py-2 bg-slate-950 border-b border-slate-800 flex items-center gap-1.5 overflow-x-auto text-xs font-display font-bold">
       <button data-tree="excavation" class="tree-switch-btn game-btn px-3 py-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 text-amber-200 shrink-0">⛏️ Excavation</button>
       <button data-tree="combat" class="tree-switch-btn game-btn px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 shrink-0">⚔️ Combat &amp; Swarm</button>
       <button data-tree="economy" class="tree-switch-btn game-btn px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 shrink-0">💰 Economy &amp; Relics</button>
@@ -272,26 +298,26 @@
     </div>
     <div id="skillTreeViewport" class="relative flex-1 overflow-hidden cursor-grab active:cursor-grabbing">
       <svg id="radialSkillSvg" class="w-full h-full block" viewBox="-780 -780 1560 1560"><g id="radialTreeTransform"></g></svg>
-      <div id="radialNodeInspector" class="absolute bottom-4 left-4 w-[300px] bg-slate-900/95 border border-fuchsia-400/50 rounded-2xl p-4 shadow-2xl space-y-2.5"></div>
+      <div id="radialNodeInspector" class="absolute bottom-4 left-4 w-[300px] bg-slate-900 border border-fuchsia-400/50 rounded-2xl p-4 shadow-2xl space-y-2.5"></div>
     </div>
   </div>
 
   <!-- PATCH NOTES MODAL -->
-  <div id="patchModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="patchModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-fuchsia-400/50 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
-      <div class="flex items-center justify-between"><h3 id="patchTitle" class="font-display font-bold text-lg text-fuchsia-200">What's New in v1.3.0</h3><span class="text-2xl">🚀</span></div>
+      <div class="flex items-center justify-between"><h3 id="patchTitle" class="font-display font-bold text-lg text-fuchsia-200">What's New in v1.4.1</h3><span class="text-2xl">🚀</span></div>
       <ul id="patchNotesList" class="text-xs text-slate-200 space-y-1.5 list-disc list-inside max-h-60 overflow-y-auto custom-scroll"></ul>
       <button id="btnClosePatch" class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs">GOT IT</button>
     </div>
   </div>
 
   <!-- OFFLINE MODAL -->
-  <div id="offlineModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="offlineModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-amber-400/60 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 text-center">
       <div class="text-4xl">🤖✨</div>
       <h3 class="font-display font-bold text-xl text-amber-300">Welcome Back!</h3>
       <p id="offlineDurationText" class="text-xs text-slate-300"></p>
-      <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-1.5 font-mono-num">
+      <div class="bg-slate-950 border border-slate-700 rounded-xl p-3 space-y-1.5 font-mono-num">
         <div class="flex justify-between text-xs"><span class="text-slate-400">Cash Earned</span><span id="offlineCashText" class="text-emerald-300 font-bold">+$0</span></div>
         <div class="flex justify-between text-xs"><span class="text-slate-400">Ores Mined</span><span id="offlineOresText" class="text-amber-300 font-bold">+0</span></div>
         <div class="flex justify-between text-xs"><span class="text-slate-400">Core Shards</span><span id="offlineShardsText" class="text-fuchsia-300 font-bold">+0</span></div>
@@ -322,6 +348,3 @@
   </script>
 </body>
 </html>
-```[cite: 21]
-
-Ready for the next file whenever you want to paste it!
