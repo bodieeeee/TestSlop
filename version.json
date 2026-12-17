@@ -1,13 +1,13 @@
 {
-  "version": "1.2.0",
-  "url": "https://raw.githubusercontent.com/bodieeeee/TestSlop/main/subterranean-drill.html",
+  "version": "1.3.0",
   "notes": [
-    "Split the game into modular files (js/worlds.js, js/skills.js, js/upgrades.js, js/engine.js) for faster maintenance and updates.",
-    "Expanded to 25 Worlds across 5 Eras, each featuring 5+ ores, carry-over rare veins, armor walls, and world hazards.",
-    "Added a Terraria-style top-right Minimap with explored fog-of-war, zoom (+/-) controls, and live entity markers.",
-    "Rebalanced the economy and progression curve for longer runs across worlds, Prestiges, and 5-Prestige Rebirths.",
-    "Scaled Mining Bots larger as map depth and world tier increase, alongside Boss Phase 2 enrage mechanics.",
-    "Expanded the 4 specialized Skill Trees to 48 nodes total with new build-defining Keystones.",
-    "Added a safe Reset Profile option with confirmation to start fresh from scratch."
+    "Added a Dodge / Dash ability (default: Shift) with brief invulnerability frames and a HUD cooldown button.",
+    "Boss slams now lock their target zone when telegraphing so you can dodge out of the ring, plus bosses briefly stagger afterward.",
+    "Bosses now scale gradually as you dig deeper (+3.5% HP and +2.5% DMG per 10m) while staying fair and dodgeable.",
+    "Added a 60-second top-of-screen Swarm Grace Timer on prestige, surface recall, and world warp.",
+    "Swarm mobs now scale smoothly to your actual rig HP and damage instead of overwhelming freshly prestiged rigs.",
+    "Added a custom Keybinds Menu inside Rig & Game Menu (with a Reset Defaults button) and a Sell Ores hotkey (default: Q).",
+    "Increased the prestige depth target to 200m (scaling +25m per era and +10m per world) so prestiging feels earned.",
+    "Rebalanced Thruster Speed (capped at Lv.25, +8 per level, steeper cost curve) so you can't rocket through prestiges in seconds."
   ]
 }
