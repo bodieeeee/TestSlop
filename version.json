@@ -1,16 +1,13 @@
 {
-  "version": "1.1.5",
+  "version": "1.2.0",
   "url": "https://raw.githubusercontent.com/bodieeeee/TestSlop/main/subterranean-drill.html",
   "notes": [
-    "Bumped version to 1.1.5 with all v1.1 updates included and synced.",
-    "Added Rebirth every 5 Prestiges: resets back to scratch for a money multiplier, Rebirth Essence, and balanced upgrade cost scaling.",
-    "Expanded into 4 specialized Skill Trees (Excavation, Combat & Swarm, Economy & Relics, Drones & Rebirth) with 44 total nodes.",
-    "Added Swarm Mobs that spawn and attack underground after Prestiging, scaling with Prestige and World tier.",
-    "Prestiging now automatically warps you into the newly unlocked world, generates a fresh seed, and resets Drone upgrade levels.",
-    "Added 5+ ores per Space World (Luna Veil, Crimson Belt, Nebula X) plus rare carry-over ores in the Ore Index.",
-    "Fixed Ore Index discovery and live sell price popups immediately as you collect an ore.",
-    "Moved Graphics settings into the Menu modal with Low, Balanced, and High presets, Resolution Scale (DPR), and effect toggles.",
-    "Upgraded tabs and cards with hover and active animations, and optimized canvas and DOM performance.",
-    "This is a 'test' update with some new features."
+    "Split the game into modular files (js/worlds.js, js/skills.js, js/upgrades.js, js/engine.js) for faster maintenance and updates.",
+    "Expanded to 25 Worlds across 5 Eras, each featuring 5+ ores, carry-over rare veins, armor walls, and world hazards.",
+    "Added a Terraria-style top-right Minimap with explored fog-of-war, zoom (+/-) controls, and live entity markers.",
+    "Rebalanced the economy and progression curve for longer runs across worlds, Prestiges, and 5-Prestige Rebirths.",
+    "Scaled Mining Bots larger as map depth and world tier increase, alongside Boss Phase 2 enrage mechanics.",
+    "Expanded the 4 specialized Skill Trees to 48 nodes total with new build-defining Keystones.",
+    "Added a safe Reset Profile option with confirmation to start fresh from scratch."
   ]
 }
