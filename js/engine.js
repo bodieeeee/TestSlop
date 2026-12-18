@@ -1,11 +1,13 @@
 (function () {
-  const GAME_VERSION = '1.4.1';
+  const GAME_VERSION = '1.5.1';
   const REMOTE_VERSION_URL = 'https://raw.githubusercontent.com/bodieeeee/TestSlop/main/version.json';
   const DEFAULT_PATCH_NOTES = [
-    'Made active cargo clearly visible with icon + count pills and a Cargo bar in the header.',
-    'Faster, smoother UI navigation: removed heavy per-frame DOM rebuilds and backdrop blur lag.',
-    'Market & top ticker now only show ores you have actually discovered in your Index (undiscovered ores stay ???).',
-    'Price alerts now play an alert chime and pulse the Market tab without popping a big screen banner, plus added a Ticker Preview inside the Market tab.'
+    'Added animated sprites for the digging rig (spinning augers, tread rollers, thruster flame), top-mounted turret (recoil & muzzle flash), mining bots (moving arms/legs), and crawlers (scurrying legs).',
+    'Redesigned the UI to a sleek slim-industrial HUD with segmented HP, HEAT, and CARGO bars and a compact bottom Cargo/Ability split.',
+    'Upgraded the Minimap to a detailed Radar scanner with a faint terrain/cavern/ore-blip preview and sweeping radar beam.',
+    'Rebuilt the Skill Tree as a deep-space Constellation with orbital rings, an Overview Navigator, and a side Node Inspector.',
+    'Added 90-second non-boss enemy waves with a post-wave 3-Card Roguelite Draft (Permanent Prestige-scaled buffs vs. stronger 4-minute Temporary buffs, plus Re-roll & Skip).',
+    'Upgraded the Ore Vault into a clickable, scrollable inventory with full item stats, profit vs. base price, and a View Chart & Set Alert shortcut.'
   ];
 
   const TILE_SIZE = 44;
@@ -22,6 +24,7 @@
     QUEST_TEMPLATES,
     createProgressionHelpers
   } = window.DrillUpgrades;
+  const { drawAnimatedDigger, drawAnimatedDrone, drawAnimatedCrawler } = window.DrillSprites;
 
   const GRAPHICS_PRESETS = {
     low: { preset: 'low', dprScale: 1, oreGlow: false, spaceBg: false, particles: 40, popups: false, shake: false, fog: false, minimap: true },
@@ -53,6 +56,20 @@
     { label: '🧊 Cryo Vein Rush', oreId: 'lunar_quartz', multDelta: 0.42, text: 'Lunar Quartz +42%' },
     { label: '🏭 Smelter Overdrive', oreId: 'copper', multDelta: 0.35, text: 'Copper +35%' },
     { label: '📉 Core Supply Glut', oreId: 'coal', multDelta: -0.30, text: 'Coal -30%' }
+  ];
+
+  const DRAFT_CARD_POOL = [
+    { id: 'turret_mini', icon: '🔫', name: 'Roof Mini-Gun', rarity: 'rare', mode: 'perm', statKey: 'turretMinigun', val: 1, desc: 'Mounts/upgrades a rapid-fire mini-gun on top of your rig that targets enemies.' },
+    { id: 'turret_laser', icon: '🔆', name: 'Roof Laser Gun', rarity: 'epic', mode: 'perm', statKey: 'turretLaser', val: 1, desc: 'Mounts/upgrades a piercing laser turret on top of your rig for wave defense.' },
+    { id: 'drill_speed_p', icon: '⚡', name: 'Tungsten Gears', rarity: 'rare', mode: 'perm', statKey: 'drillSpeedPct', val: 8, desc: '+{V}% Drill Speed permanently (scales with Prestige).' },
+    { id: 'drill_dmg_p', icon: '⛏️', name: 'Carbide Core', rarity: 'rare', mode: 'perm', statKey: 'drillDmgPct', val: 12, desc: '+{V}% Drill & Turret DMG permanently.' },
+    { id: 'ore_val_p', icon: '💎', name: 'Refinery Tuning', rarity: 'epic', mode: 'perm', statKey: 'oreValPct', val: 10, desc: '+{V}% Ore Sell Value permanently.' },
+    { id: 'hull_regen_p', icon: '🛡️', name: 'Nanite Matrix', rarity: 'rare', mode: 'perm', statKey: 'regen', val: 2, desc: '+{V} HP/sec Hull Regeneration permanently.' },
+    { id: 'cargo_p', icon: '📦', name: 'Expanded Chassis', rarity: 'rare', mode: 'perm', statKey: 'cargoBonus', val: 8, desc: '+{V} Cargo & Vault Capacity permanently.' },
+    { id: 'temp_overdrive', icon: '🔥', name: 'Plasma Turbo', rarity: 'epic', mode: 'temp', duration: 240, statKey: 'drillSpeedPct', val: 38, desc: '+{V}% Drill Speed & Turret Fire Rate for 4 minutes.' },
+    { id: 'temp_fury', icon: '💥', name: 'Seismic Overcharge', rarity: 'legendary', mode: 'temp', duration: 240, statKey: 'drillDmgPct', val: 55, desc: '+{V}% All Damage (Drill, Blast, Laser, Turret) for 4 minutes.' },
+    { id: 'temp_gold', icon: '💰', name: 'Market Insider', rarity: 'epic', mode: 'temp', duration: 240, statKey: 'oreValPct', val: 45, desc: '+{V}% Ore Sell Value for 4 minutes.' },
+    { id: 'temp_turret', icon: '🛰️', name: 'Overclocked Turret', rarity: 'legendary', mode: 'temp', duration: 240, statKey: 'turretDmgPct', val: 120, desc: '+{V}% Top-Mounted Turret Damage for 4 minutes.' }
   ];
 
   function formatKeyCode(code) {
@@ -112,6 +129,7 @@
       if (hasOre) setTimeout(() => this.playTone(580 * p, 'triangle', 0.12, 0.05, 860 * p), 22);
     }
     playCrit() { this.playTone(1040, 'sine', 0.09, 0.055, 1520); }
+    playTurret() { this.playTone(620, 'square', 0.04, 0.022, 240); }
     playBlast() { this.playTone(155, 'sawtooth', 0.36, 0.11, 30); this.playTone(340, 'triangle', 0.25, 0.075, 65); }
     playLaser() { this.playTone(880, 'sawtooth', 0.28, 0.07, 210); this.playTone(1320, 'square', 0.2, 0.035, 440); }
     playBossStomp() { this.playTone(85, 'sawtooth', 0.42, 0.12, 24); }
@@ -133,7 +151,7 @@
     const map = new Map();
     WORLDS.forEach((w) => {
       w.ores.forEach((o) => {
-        if (!map.has(o.id)) map.set(o.id, { ...o, worldId: w.id });
+        if (!map.has(o.id)) map.set(o.id, { ...o, worldId: w.id, worldName: w.name });
       });
     });
     return Array.from(map.values());
@@ -191,6 +209,9 @@
       graphics: { ...GRAPHICS_PRESETS.balanced },
       keybinds: { ...DEFAULT_KEYBINDS },
       market: createMarketState(),
+      permBuffs: { turretMinigun: 0, turretLaser: 0, drillSpeedPct: 0, drillDmgPct: 0, oreValPct: 0, regen: 0, cargoBonus: 0 },
+      tempBuffs: [],
+      waveNumber: 1,
       maxDepthByWorld,
       discoveredOres: {},
       skillLevels: { ex_core: 1, dm_core: 1, ec_core: 1, au_core: 1 },
@@ -214,6 +235,8 @@
         empTimer: 0,
         drillAngle: 0,
         treadOffset: 0,
+        turretAngle: 0,
+        turretCooldown: 0,
         isDigging: false,
         hitCooldown: 0,
         hurtCooldown: 0,
@@ -235,6 +258,7 @@
 
   let state = createInitialState();
   let selectedMarketOreId = ALL_ORE_DEFS[0]?.id || 'coal';
+  let selectedVaultKey = null;
   const tiles = new Map();
   const exploredTiles = new Set();
   const bosses = [];
@@ -253,8 +277,11 @@
   let combo = { count: 0, mult: 1.0, timer: 0 };
   let camera = { x: 0, y: 0, shake: 0 };
   let hitStopTimer = 0;
-  let mobSpawnTimer = 4.0;
-  let swarmGraceTimer = 60.0;
+  let waveTimer = 90.0;
+  let waveActive = false;
+  let waveMobsRemainingToSpawn = 0;
+  let waveSpawnTick = 0;
+  let currentDraftChoices = [];
   let hazardTickTimer = 1.0;
   let minimapZoom = 3;
   let hudDirty = true;
@@ -290,6 +317,30 @@
     getMaxComboCap, getValueMult, getItemInfo, getTotalCargoValue, getPrestigeGain
   } = prog;
 
+  function getDraftStatTotal(key) {
+    let total = (state.permBuffs && state.permBuffs[key]) || 0;
+    (state.tempBuffs || []).forEach((b) => {
+      if (b.statKey === key) total += b.val;
+    });
+    return total;
+  }
+
+  function effDrillDamage(depthM) {
+    return Math.round(getDrillDamage(depthM) * (1 + getDraftStatTotal('drillDmgPct') / 100));
+  }
+
+  function effValueMult() {
+    return getValueMult() * (1 + getDraftStatTotal('oreValPct') / 100);
+  }
+
+  function effCargoCap() {
+    return getCargoCapacity() + getDraftStatTotal('cargoBonus');
+  }
+
+  function effVaultCap() {
+    return getVaultCapacity() + getDraftStatTotal('cargoBonus');
+  }
+
   function isOreDiscovered(oreId) {
     return Object.entries(state.discoveredOres || {}).some(([k, cnt]) => cnt > 0 && k.endsWith(`:${oreId}`));
   }
@@ -306,7 +357,7 @@
   }
 
   function getOreUnitPrice(oreId, baseVal) {
-    return Math.max(1, Math.round(baseVal * getValueMult() * getOreMarketMult(oreId)));
+    return Math.max(1, Math.round(baseVal * effValueMult() * getOreMarketMult(oreId)));
   }
 
   function getVaultTotalValue() {
@@ -317,7 +368,7 @@
       const [, kind, id] = key.split(':');
       const info = getItemInfo(key);
       const mMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
-      sum += Math.round(info.baseVal * cnt * getValueMult() * mMult);
+      sum += Math.round(info.baseVal * cnt * effValueMult() * mMult);
     }
     return sum;
   }
@@ -375,7 +426,7 @@
   }
 
   function stashCargoToVault(silentToast = false) {
-    const cap = getVaultCapacity();
+    const cap = effVaultCap();
     let used = getVaultUsed();
     let moved = 0;
     for (const [key, cnt] of Object.entries(state.cargo)) {
@@ -384,6 +435,7 @@
       if (space <= 0) break;
       const take = Math.min(cnt, space);
       state.vault[key] = (state.vault[key] || 0) + take;
+      if (!selectedVaultKey) selectedVaultKey = key;
       state.cargo[key] -= take;
       if (state.cargo[key] <= 0) delete state.cargo[key];
       used += take;
@@ -432,11 +484,12 @@
       const [, kind, id] = key.split(':');
       const info = getItemInfo(key);
       const mMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
-      total += Math.round(info.baseVal * cnt * getValueMult() * mMult);
+      total += Math.round(info.baseVal * cnt * effValueMult() * mMult);
       count += cnt;
       delete vault[key];
     }
     if (total > 0) {
+      selectedVaultKey = null;
       state.cash += total;
       sound.playSell();
       if (!silentToast) showToast(`💰 Sold ${count} vault item(s) for +$${total.toLocaleString()}!`);
@@ -448,11 +501,79 @@
     return Math.max(0, Math.floor(state.player.y / TILE_SIZE) - SURFACE_ROW);
   }
 
+  function rollDraftCard(template) {
+    const pMult = template.mode === 'perm' ? (1 + state.prestigeCount * 0.25) : 1.0;
+    const val = template.id.startsWith('turret_') ? template.val : Math.max(1, Math.round(template.val * pMult));
+    return {
+      ...template,
+      val,
+      descText: template.desc.replace('{V}', String(val)),
+      pTier: state.prestigeCount
+    };
+  }
+
+  function openWaveDraftModal() {
+    const pool = [...DRAFT_CARD_POOL].sort(() => Math.random() - 0.5);
+    currentDraftChoices = pool.slice(0, 3).map(rollDraftCard);
+    document.getElementById('draftWaveLabel').textContent = `WAVE ${state.waveNumber} CLEARED · PRESTIGE ${state.prestigeCount} QUALITY`;
+    const skipCash = Math.round(250 * effValueMult() * (1 + state.waveNumber * 0.25));
+    document.getElementById('btnDraftSkip').textContent = `Skip (+$${skipCash.toLocaleString()})`;
+    renderDraftCards();
+    document.getElementById('waveDraftModal').classList.remove('hidden');
+  }
+
+  function renderDraftCards() {
+    const box = document.getElementById('draftCardsContainer');
+    const rarityStyle = {
+      rare: 'border-sky-400/70 bg-gradient-to-b from-sky-950/80 to-slate-950',
+      epic: 'border-fuchsia-400/80 bg-gradient-to-b from-fuchsia-950/80 to-slate-950',
+      legendary: 'border-amber-400/90 bg-gradient-to-b from-amber-950/80 to-slate-950'
+    };
+    const badgeStyle = {
+      rare: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+      epic: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/50',
+      legendary: 'bg-amber-500/20 text-amber-300 border-amber-400/50'
+    };
+    box.innerHTML = currentDraftChoices.map((c, idx) => `
+      <div class="draft-card rounded-2xl border-2 p-5 flex flex-col justify-between gap-4 shadow-2xl ${rarityStyle[c.rarity] || rarityStyle.rare}">
+        <div class="space-y-3 text-center">
+          <div class="flex items-center justify-between text-[10px] font-mono-num">
+            <span class="px-2 py-0.5 rounded-full border uppercase font-bold ${badgeStyle[c.rarity] || badgeStyle.rare}">${c.rarity}</span>
+            <span class="px-2 py-0.5 rounded-full border font-bold ${c.mode === 'perm' ? 'bg-indigo-500/20 border-indigo-400/60 text-indigo-200' : 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'}">${c.mode === 'perm' ? `PERM · P${c.pTier}` : 'TEMP · 4m'}</span>
+          </div>
+          <div class="text-5xl py-2">${c.icon}</div>
+          <div class="font-display font-bold text-lg text-slate-100">${c.name}</div>
+          <p class="text-xs text-slate-300 leading-relaxed">${c.descText}</p>
+        </div>
+        <button data-draft="${idx}" class="draft-pick-btn game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display font-bold text-xs uppercase tracking-wider">Install Upgrade</button>
+      </div>
+    `).join('');
+
+    box.querySelectorAll('.draft-pick-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const card = currentDraftChoices[Number(btn.getAttribute('data-draft'))];
+      if (!card) return;
+      if (card.mode === 'perm') {
+        state.permBuffs = state.permBuffs || {};
+        state.permBuffs[card.statKey] = (state.permBuffs[card.statKey] || 0) + card.val;
+        showToast(`✨ Installed Permanent: ${card.icon} ${card.name}!`);
+      } else {
+        state.tempBuffs = state.tempBuffs || [];
+        state.tempBuffs.push({ name: card.name, icon: card.icon, statKey: card.statKey, val: card.val, remaining: card.duration || 240 });
+        showToast(`⚡ Activated 4m Buff: ${card.icon} ${card.name}!`);
+      }
+      sound.playChest();
+      state.waveNumber += 1;
+      waveTimer = 90.0;
+      document.getElementById('waveDraftModal').classList.add('hidden');
+      saveGame(true);
+      updateHUD();
+    }));
+  }
+
   function applyUiMode(mode) {
     state.uiMode = mode || 'industrial';
     document.body.classList.remove('ui-industrial', 'ui-minimal');
-    if (state.uiMode === 'minimal') document.body.classList.add('ui-minimal');
-    else document.body.classList.add('ui-industrial');
+    document.body.classList.add(state.uiMode === 'minimal' ? 'ui-minimal' : 'ui-industrial');
     document.querySelectorAll('.ui-style-btn').forEach((b) => {
       const active = b.getAttribute('data-ui') === state.uiMode;
       b.classList.toggle('ring-2', active);
@@ -645,30 +766,25 @@
     showToast(`👑 Rare Boss: ${w.boss.name} (${scale}x HP)!`, 3600);
   }
 
-  function spawnSwarmMob() {
-    if (swarmGraceTimer > 0) return;
-    if (state.prestigeCount < 1 && getCurrentWorld().index < 2) return;
-    const maxMobs = Math.min(18, 2 + Math.floor((state.levels.drillPower || 1) / 4) + state.prestigeCount);
-    if (mobs.length >= maxMobs) return;
+  function spawnWaveEnemy() {
     const depthM = currentDepthM();
-    if (depthM < 3) return;
-
     const w = getCurrentWorld();
-    const rigDmg = getDrillDamage(depthM);
+    const rigDmg = effDrillDamage(depthM);
     const rigHp = getMaxHullHp();
 
     const angle = Math.random() * Math.PI * 2;
-    const dist = 250 + Math.random() * 140;
-    const isBrute = Math.random() < 0.2;
-    const balancedHp = Math.round(Math.max(60, rigDmg * (isBrute ? 6.5 : 3.8) * (1 + depthM * 0.025)));
-    const balancedDmg = Math.round(Math.max(4, Math.min(rigHp * (isBrute ? 0.18 : 0.11), w.mob.dmg * (1 + depthM * 0.02))));
+    const dist = 240 + Math.random() * 120;
+    const isBrute = Math.random() < 0.22;
+    const waveScale = 1 + (state.waveNumber - 1) * 0.18;
+    const balancedHp = Math.round(Math.max(45, rigDmg * (isBrute ? 5.2 : 3.0) * waveScale));
+    const balancedDmg = Math.round(Math.max(3, Math.min(rigHp * (isBrute ? 0.14 : 0.08), w.mob.dmg * waveScale)));
 
     mobs.push({
       x: state.player.x + Math.cos(angle) * dist,
-      y: Math.max((SURFACE_ROW + 1.5) * TILE_SIZE, state.player.y + Math.sin(angle) * dist),
+      y: Math.max((SURFACE_ROW + 0.5) * TILE_SIZE, state.player.y + Math.sin(angle) * dist),
       hp: balancedHp, maxHp: balancedHp,
       dmg: balancedDmg,
-      speed: Math.min(145, w.mob.speed * (isBrute ? 0.78 : 0.96) + Math.random() * 10),
+      speed: Math.min(150, w.mob.speed * (isBrute ? 0.8 : 0.98) + Math.random() * 12),
       color: isBrute ? '#f43f5e' : w.mob.color,
       eye: w.mob.eye,
       name: isBrute ? `Brute ${w.mob.name}` : w.mob.name,
@@ -740,7 +856,7 @@
     if (Math.random() < relicChance && dropRandomRelic(cx, cy)) return;
     const roll = Math.random();
     if (roll < 0.45) {
-      const reward = Math.round((100 + Math.max(1, tile.row - SURFACE_ROW) * 18) * getValueMult());
+      const reward = Math.round((100 + Math.max(1, tile.row - SURFACE_ROW) * 18) * effValueMult());
       state.cash += reward;
       addPopup(cx, cy - 12, `CHEST +$${reward.toLocaleString()}!`, '#4ade80', 13);
     } else if (roll < 0.65) { state.buffs.overdrive = 15; showToast('⚡ OVERDRIVE! Faster Drill for 15s!'); }
@@ -757,9 +873,9 @@
     if (m.hp <= 0) {
       state.stats.mobsKilled = (state.stats.mobsKilled || 0) + 1;
       const bounty = 1 + skLvl('dm_bounty') * 0.45;
-      const cashR = Math.round((36 + state.prestigeCount * 22) * getValueMult() * 0.4 * bounty);
+      const cashR = Math.round((36 + state.prestigeCount * 22) * effValueMult() * 0.45 * bounty);
       state.cash += cashR;
-      if (Math.random() < 0.14 * bounty) { state.cores += 1; addPopup(m.x, m.y - 24, '+1✦', '#e879f9', 12); }
+      if (Math.random() < 0.16 * bounty) { state.cores += 1; addPopup(m.x, m.y - 24, '+1✦', '#e879f9', 12); }
       if (hasRelic('vampiric_drill')) state.player.hp = Math.min(getMaxHullHp(), state.player.hp + 2);
       spawnParticles(m.x, m.y, m.color, 10, 120);
       addPopup(m.x, m.y - 10, `+$${cashR.toLocaleString()}`, '#4ade80', 10);
@@ -785,14 +901,13 @@
       b.dmg = Math.round(b.dmg * 1.2);
       showToast(`⚠️ ${b.name} ENRAGED! Phase 2 Armor Active!`, 3200);
       addShockwave({ x: b.x, y: b.y, r: 10, maxR: 180, life: 0.45, maxLife: 0.45, color: '#f43f5e' });
-      spawnSwarmMob(); spawnSwarmMob();
     }
 
     if (b.hp <= 0) {
       state.stats.bossesKilled += 1;
       const bounty = 1 + skLvl('dm_bounty') * 0.45;
       const shardReward = Math.round((3 + Math.floor(getCurrentWorld().index / 2)) * (1 + skLvl('ec_shard') * 0.22) * bounty);
-      const cashReward = Math.round(520 * getValueMult() * bounty);
+      const cashReward = Math.round(520 * effValueMult() * bounty);
       state.cores += shardReward;
       state.cash += cashReward;
       hitStopTimer = 0.09;
@@ -824,9 +939,9 @@
       if (skLvl('ex_vein') > 0 && Math.random() < skLvl('ex_vein') * 0.14) qty = 2;
     }
     if (skLvl('au_scrap') > 0 && !tile.ore) {
-      state.cash += Math.max(1, Math.round(tile.strata.value * getValueMult() * 0.12 * skLvl('au_scrap')));
+      state.cash += Math.max(1, Math.round(tile.strata.value * effValueMult() * 0.12 * skLvl('au_scrap')));
     }
-    if (getCargoUsed() < getCargoCapacity()) {
+    if (getCargoUsed() < effCargoCap()) {
       state.cargo[key] = (state.cargo[key] || 0) + qty;
       hudDirty = true;
       return 'stored';
@@ -900,7 +1015,7 @@
           addShockwave({ x: state.player.x, y: state.player.y, r: 10, maxR: TILE_SIZE * 2.2, life: 0.3, maxLife: 0.3, color: '#38bdf8' });
           for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
             const n = getTile(tile.col + dc, tile.row + dr);
-            if (isSolid(n) && !n.unbreakable) damageTile(n, Math.round(getDrillDamage(currentDepthM()) * 1.15), { isAoE: true, silent: true });
+            if (isSolid(n) && !n.unbreakable) damageTile(n, Math.round(effDrillDamage(currentDepthM()) * 1.15), { isAoE: true, silent: true });
           }
         }
       }
@@ -912,7 +1027,7 @@
   function executeBigDrillSwing(centerCol, centerRow) {
     const fp = Math.min(5, getRigTier().footprint + (getStatValue('wideBore') > 0 ? 1 : 0));
     const half = Math.floor((fp - 1) / 2);
-    const dmg = getDrillDamage(currentDepthM());
+    const dmg = effDrillDamage(currentDepthM());
     const reachSq = Math.pow((fp * 0.5 + 1.3) * TILE_SIZE, 2);
     const mobReachSq = Math.pow((fp * 0.5 + 1.0) * TILE_SIZE, 2);
     let hit = false;
@@ -947,7 +1062,7 @@
     state.player.blastCharge = 0;
     const pCol = Math.floor(state.player.x / TILE_SIZE), pRow = Math.floor(state.player.y / TILE_SIZE);
     const radius = 1 + skLvl('dm_rad') + (hasRelic('seismic_tune') ? 1 : 0);
-    const dmg = Math.round(getDrillDamage(currentDepthM()) * (3.2 + skLvl('dm_bdmg') * 0.42));
+    const dmg = Math.round(effDrillDamage(currentDepthM()) * (3.2 + skLvl('dm_bdmg') * 0.42));
     let hits = 0;
     for (let dr = -radius; dr <= radius; dr++) {
       for (let dc = -radius; dc <= radius; dc++) {
@@ -984,7 +1099,7 @@
     const dx = Math.abs(p.facingX) >= Math.abs(p.facingY) ? Math.sign(p.facingX || 1) : 0;
     const dy = dx === 0 ? Math.sign(p.facingY || 1) : 0;
     const pCol = Math.floor(p.x / TILE_SIZE), pRow = Math.floor(p.y / TILE_SIZE);
-    const dmg = Math.round(getDrillDamage(currentDepthM()) * (4.0 + skLvl('dm_laser') * 0.42));
+    const dmg = Math.round(effDrillDamage(currentDepthM()) * (4.0 + skLvl('dm_laser') * 0.42));
     for (let i = 1; i <= len; i++) {
       const t = getTile(pCol + dx * i, pRow + dy * i);
       if (t.type === 'chest') openChest(t);
@@ -1021,7 +1136,7 @@
   }
 
   function sellCargo(silentToast = false) {
-    const val = getTotalCargoValue();
+    const val = Math.round(getTotalCargoValue() * (1 + getDraftStatTotal('oreValPct') / 100));
     if (val <= 0) return;
     state.cash += val;
     state.cargo = {};
@@ -1037,8 +1152,6 @@
     state.player.hp = getMaxHullHp(); state.player.heat = 0; state.player.overheated = false; state.player.empTimer = 0;
     state.player.dashTimer = 0; state.player.invulnTimer = 0;
     state.player.targetTile = null;
-    mobs.length = 0;
-    swarmGraceTimer = 60.0;
     camera.x = state.player.x; camera.y = state.player.y;
     if (getTotalCargoValue() > 0) {
       if (state.market?.autoSellOnSurface !== false) sellCargo(false);
@@ -1054,6 +1167,7 @@
   }
 
   function update(dt) {
+    if (!document.getElementById('waveDraftModal').classList.contains('hidden')) return;
     if (hitStopTimer > 0) { hitStopTimer -= dt; return; }
     const p = state.player, w = getCurrentWorld();
     const depth = currentDepthM();
@@ -1062,19 +1176,76 @@
     m.tickTimer -= dt;
     if (m.tickTimer <= 0) tickMarket();
 
+    if (Array.isArray(state.tempBuffs) && state.tempBuffs.length > 0) {
+      for (let i = state.tempBuffs.length - 1; i >= 0; i--) {
+        state.tempBuffs[i].remaining -= dt;
+        if (state.tempBuffs[i].remaining <= 0) state.tempBuffs.splice(i, 1);
+      }
+    }
+
     if (state.buffs.overdrive > 0) state.buffs.overdrive = Math.max(0, state.buffs.overdrive - dt);
     if (state.buffs.infLaser > 0) state.buffs.infLaser = Math.max(0, state.buffs.infLaser - dt);
     if (state.buffs.goldRush > 0) state.buffs.goldRush = Math.max(0, state.buffs.goldRush - dt);
     if (p.empTimer > 0) p.empTimer = Math.max(0, p.empTimer - dt);
     if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     if (p.dashCharge < 1) p.dashCharge = Math.min(1, p.dashCharge + dt / 2.4);
-    if (swarmGraceTimer > 0 && (state.prestigeCount >= 1 || w.index >= 2) && depth >= 1) {
-      swarmGraceTimer = Math.max(0, swarmGraceTimer - dt);
-    }
     if (combo.timer > 0) { combo.timer -= dt; if (combo.timer <= 0) { combo.count = 0; combo.mult = 1.0; } }
 
-    const regen = skLvl('dm_regen') * 4;
+    const regen = skLvl('dm_regen') * 4 + getDraftStatTotal('regen');
     if (regen > 0 && p.hp < getMaxHullHp()) p.hp = Math.min(getMaxHullHp(), p.hp + regen * dt);
+
+    if (!waveActive) {
+      waveTimer -= dt;
+      if (waveTimer <= 0) {
+        waveActive = true;
+        waveMobsRemainingToSpawn = Math.min(14, 4 + Math.floor(state.waveNumber * 1.4));
+        waveSpawnTick = 0.2;
+        showToast(`⚠️ WAVE ${state.waveNumber} INCOMING! (${waveMobsRemainingToSpawn} enemies)`, 3000);
+      }
+    } else {
+      if (waveMobsRemainingToSpawn > 0) {
+        waveSpawnTick -= dt;
+        if (waveSpawnTick <= 0) {
+          spawnWaveEnemy();
+          waveMobsRemainingToSpawn -= 1;
+          waveSpawnTick = 0.85;
+        }
+      } else if (mobs.length === 0) {
+        waveActive = false;
+        openWaveDraftModal();
+      }
+    }
+
+    const miniLvl = getDraftStatTotal('turretMinigun');
+    const laserLvl = getDraftStatTotal('turretLaser');
+    if (miniLvl > 0 || laserLvl > 0) {
+      p.turretCooldown = Math.max(0, (p.turretCooldown || 0) - dt);
+      const target = mobs[0] || bosses[0] || null;
+      if (target) {
+        p.turretAngle = Math.atan2(target.y - (p.y - 12), target.x - p.x);
+        const dist = Math.hypot(target.x - p.x, target.y - p.y);
+        if (dist <= 320 && p.turretCooldown <= 0) {
+          const isLaser = laserLvl > 0;
+          const speedBoost = 1 + getDraftStatTotal('drillSpeedPct') / 100;
+          p.turretCooldown = Math.max(0.14, (isLaser ? 0.55 / (1 + (laserLvl - 1) * 0.25) : 0.28 / (1 + (miniLvl - 1) * 0.25)) / speedBoost);
+          const tDmg = Math.round(effDrillDamage(depth) * (isLaser ? (0.85 + laserLvl * 0.35) : (0.42 + miniLvl * 0.22)) * (1 + getDraftStatTotal('turretDmgPct') / 100));
+          laserBeams.push({
+            x1: p.x, y1: p.y - 12,
+            x2: target.x, y2: target.y,
+            color: isLaser ? '#38bdf8' : '#fde047',
+            life: isLaser ? 0.14 : 0.08,
+            maxLife: isLaser ? 0.14 : 0.08,
+            width: isLaser ? 4 : 2.5
+          });
+          sound.playTurret();
+          if (mobs.includes(target)) {
+            if (damageMob(target, tDmg, true)) mobs.splice(mobs.indexOf(target), 1);
+          } else if (bosses.includes(target)) {
+            if (damageBoss(target, tDmg, true)) bosses.splice(bosses.indexOf(target), 1);
+          }
+        }
+      }
+    }
 
     if (depth >= 8) {
       hazardTickTimer -= dt;
@@ -1169,14 +1340,6 @@
     if (dM > state.stats.bestDepthEver) state.stats.bestDepthEver = dM;
     maybeSpawnBossAtDepth(dM);
 
-    if ((state.prestigeCount >= 1 || w.index >= 2) && dM >= 3 && swarmGraceTimer <= 0) {
-      mobSpawnTimer -= dt;
-      if (mobSpawnTimer <= 0) {
-        spawnSwarmMob();
-        mobSpawnTimer = Math.max(2.0, 6.2 - state.prestigeCount * 0.25);
-      }
-    }
-
     if (getTile(pCol, pRow).type === 'pad') {
       p.hp = Math.min(getMaxHullHp(), p.hp + dt * 50);
       p.heat = Math.max(0, p.heat - dt * 40);
@@ -1198,10 +1361,10 @@
       const tgtRow = p.targetTile ? p.targetTile.row : pRow + Math.round(iy || p.facingY);
       const didHit = executeBigDrillSwing(tgtCol, tgtRow);
       if (didHit) {
-        let cd = getStatValue('drillSpeed') / (1 + skLvl('ex_spd') * 0.14);
+        let cd = getStatValue('drillSpeed') / ((1 + skLvl('ex_spd') * 0.14) * (1 + getDraftStatTotal('drillSpeedPct') / 100));
         if (state.buffs.overdrive > 0) cd *= 0.55;
         if (p.overheated) cd *= 1.8;
-        p.hitCooldown = cd;
+        p.hitCooldown = Math.max(0.035, cd);
       }
     } else p.isDigging = false;
 
@@ -1264,12 +1427,12 @@
         addPopup(p.x, p.y - 16, `-${dmgTaken} HP`, '#fb7185', 11);
         if (skLvl('dm_retaliate') > 0) {
           addShockwave({ x: p.x, y: p.y, r: 8, maxR: 110, life: 0.25, maxLife: 0.25, color: '#fb7185' });
-          if (damageMob(m, Math.round(getDrillDamage(dM) * 0.6 * skLvl('dm_retaliate')), false)) {
+          if (damageMob(m, Math.round(effDrillDamage(dM) * 0.6 * skLvl('dm_retaliate')), false)) {
             mobs.splice(i, 1);
             continue;
           }
         }
-        if (p.hp <= 0) { showToast('💀 Overwhelmed by the Swarm! Recalled to Surface.'); returnToSurface(); }
+        if (p.hp <= 0) { showToast('💀 Overwhelmed by the Wave! Recalled to Surface.'); returnToSurface(); }
       }
     }
 
@@ -1344,15 +1507,22 @@
     syncLiveHUD();
   }
 
+  function renderSegBar(elId, pct, activeClass) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const filled = Math.round(Math.max(0, Math.min(10, pct / 10)));
+    let html = '';
+    for (let i = 0; i < 10; i++) {
+      html += `<span class="seg-pip ${i < filled ? activeClass : ''}"></span>`;
+    }
+    el.innerHTML = html;
+  }
+
   function formatTickerPreview(m) {
     const secLeft = Math.max(1, Math.ceil(m.tickTimer));
     const discovered = getDiscoveredOres();
-    if (discovered.length === 0) {
-      return `MARKET · MINE ORES (${secLeft}s)`;
-    }
-    if (m.event && isOreDiscovered(m.event.oreId)) {
-      return `${m.event.text} · ${secLeft}s`;
-    }
+    if (discovered.length === 0) return `MARKET · MINE ORES (${secLeft}s)`;
+    if (m.event && isOreDiscovered(m.event.oreId)) return `${m.event.text} · ${secLeft}s`;
     let bestOre = discovered[0];
     let bestMult = getOreMarketMult(bestOre.id);
     discovered.forEach((o) => {
@@ -1385,11 +1555,14 @@
     const p = state.player;
     updateMarketTickerPill();
 
-    const swarmBadge = document.getElementById('swarmBadge');
-    if (mobs.length > 0) {
-      swarmBadge.classList.remove('hidden');
-      document.getElementById('swarmCountText').textContent = `${mobs.length} mob${mobs.length === 1 ? '' : 's'}`;
-    } else swarmBadge.classList.add('hidden');
+    const waveBadge = document.getElementById('waveBadge');
+    if (waveActive || mobs.length > 0) {
+      waveBadge?.classList.remove('hidden');
+      const title = document.getElementById('waveBadgeTitle');
+      if (title) title.textContent = `⚠️ WAVE ${state.waveNumber}`;
+      const cnt = document.getElementById('waveCountText');
+      if (cnt) cnt.textContent = `${mobs.length + waveMobsRemainingToSpawn} left`;
+    } else waveBadge?.classList.add('hidden');
 
     const bPct = Math.round(p.blastCharge * 100);
     document.getElementById('blastFill').style.height = `${bPct}%`;
@@ -1403,10 +1576,8 @@
     document.getElementById('btnLaser').classList.toggle('laser-ready', lReady);
 
     const dPct = Math.round(p.dashCharge * 100);
-    const dashFill = document.getElementById('dashFill');
-    const dashText = document.getElementById('dashText');
-    if (dashFill) dashFill.style.height = `${dPct}%`;
-    if (dashText) dashText.textContent = dPct >= 100 ? 'READY' : `${dPct}%`;
+    document.getElementById('dashFill').style.height = `${dPct}%`;
+    document.getElementById('dashText').textContent = dPct >= 100 ? 'READY' : `${dPct}%`;
 
     const cBadge = document.getElementById('comboBadge');
     if (combo.count >= 2) {
@@ -1415,10 +1586,11 @@
       document.getElementById('comboBar').style.width = `${Math.min(100, (combo.timer / 2.8) * 100)}%`;
     } else cBadge.classList.add('hidden');
 
+    const hpPct = (p.hp / Math.max(1, getMaxHullHp())) * 100;
     document.getElementById('hudHpText').textContent = `${Math.round(p.hp)}/${getMaxHullHp()}`;
-    document.getElementById('hudHpBar').style.width = `${Math.max(0, Math.min(100, (p.hp / getMaxHullHp()) * 100))}%`;
+    renderSegBar('hudHpSegs', hpPct, 'hp-on');
     document.getElementById('hudHeatText').textContent = `${Math.round(p.heat)}%`;
-    document.getElementById('hudHeatBar').style.width = `${Math.min(100, p.heat)}%`;
+    renderSegBar('hudHeatSegs', p.heat, 'heat-on');
 
     const activeBoss = bosses.find((b) => Math.hypot(b.x - p.x, b.y - p.y) < 420);
     const bossBox = document.getElementById('bossBarBox');
@@ -1432,19 +1604,20 @@
     const timerBox = document.getElementById('swarmTimerBox');
     const timerVal = document.getElementById('swarmTimerVal');
     if (timerBox && timerVal) {
-      if (!activeBoss && (state.prestigeCount >= 1 || getCurrentWorld().index >= 2) && swarmGraceTimer > 0) {
+      if (!activeBoss && !waveActive) {
         timerBox.classList.remove('hidden');
-        const sec = Math.ceil(swarmGraceTimer);
+        const sec = Math.max(0, Math.ceil(waveTimer));
         timerVal.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-      } else {
-        timerBox.classList.add('hidden');
-      }
+      } else timerBox.classList.add('hidden');
     }
 
     let bHtml = '';
     if (state.buffs.overdrive > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400 text-amber-200 text-[10px] font-mono-num">⚡ ${Math.ceil(state.buffs.overdrive)}s</span>`;
     if (state.buffs.infLaser > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-pink-500/25 border border-pink-400 text-pink-200 text-[10px] font-mono-num">🔥 LASER ${Math.ceil(state.buffs.infLaser)}s</span>`;
     if (state.buffs.goldRush > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-[10px] font-mono-num">💰 2.5x ${Math.ceil(state.buffs.goldRush)}s</span>`;
+    (state.tempBuffs || []).forEach((tb) => {
+      bHtml += `<span class="px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400 text-indigo-200 text-[10px] font-mono-num">${tb.icon} ${Math.ceil(tb.remaining)}s</span>`;
+    });
     if (p.empTimer > 0) bHtml += `<span class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400 text-sky-200 text-[10px] font-mono-num">EMP ${Math.ceil(p.empTimer)}s</span>`;
     if (syncLiveHUD._lastBuffs !== bHtml) {
       syncLiveHUD._lastBuffs = bHtml;
@@ -1527,29 +1700,60 @@
     const halfC = Math.ceil(mw / (2 * pxTile)) + 1;
     const halfR = Math.ceil(mh / (2 * pxTile)) + 1;
 
-    mctx.fillStyle = '#020617';
+    mctx.fillStyle = '#030712';
     mctx.fillRect(0, 0, mw, mh);
 
     for (let r = pRow - halfR; r <= pRow + halfR; r++) {
       for (let c = pCol - halfC; c <= pCol + halfC; c++) {
-        if (!exploredTiles.has(`${c},${r}`) && r >= SURFACE_ROW) continue;
+        const explored = exploredTiles.has(`${c},${r}`) || r < SURFACE_ROW;
         const sx = Math.floor(mw * 0.5 + (c - pCol) * pxTile);
         const sy = Math.floor(mh * 0.5 + (r - pRow) * pxTile);
         if (r < SURFACE_ROW) {
-          mctx.fillStyle = '#1e3a5f';
-        } else {
-          const t = getTile(c, r);
+          mctx.fillStyle = '#0f2942';
+          mctx.fillRect(sx, sy, pxTile, pxTile);
+          continue;
+        }
+        const t = getTile(c, r);
+        if (!t) continue;
+        if (explored) {
           if (t.type === 'air') mctx.fillStyle = '#0f172a';
           else if (t.type === 'pad') mctx.fillStyle = '#38bdf8';
           else if (t.type === 'chest') mctx.fillStyle = '#fde047';
           else if (t.ore) mctx.fillStyle = t.ore.glow;
           else if (t.hazard === 'lava') mctx.fillStyle = '#f97316';
           else if (t.hazard === 'gas') mctx.fillStyle = '#a3e635';
-          else mctx.fillStyle = t.strata.color;
+          else if (t.strata && t.strata.color) mctx.fillStyle = t.strata.color;
+          else mctx.fillStyle = '#334155';
+          mctx.fillRect(sx, sy, pxTile, pxTile);
+        } else {
+          mctx.globalAlpha = 0.28;
+          if (t.type === 'air') mctx.fillStyle = '#020617';
+          else if (t.ore) mctx.fillStyle = '#94a3b8';
+          else if (t.strata && t.strata.dark) mctx.fillStyle = t.strata.dark;
+          else mctx.fillStyle = '#1e293b';
+          mctx.fillRect(sx, sy, pxTile, pxTile);
+          mctx.globalAlpha = 1;
         }
-        mctx.fillRect(sx, sy, pxTile, pxTile);
       }
     }
+
+    mctx.strokeStyle = 'rgba(52,211,153,0.18)';
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    mctx.moveTo(mw * 0.5, 0); mctx.lineTo(mw * 0.5, mh);
+    mctx.moveTo(0, mh * 0.5); mctx.lineTo(mw, mh * 0.5);
+    mctx.stroke();
+
+    const sweepAng = (performance.now() * 0.0012) % (Math.PI * 2);
+    mctx.save();
+    mctx.translate(mw * 0.5, mh * 0.5);
+    mctx.fillStyle = 'rgba(52,211,153,0.12)';
+    mctx.beginPath();
+    mctx.moveTo(0, 0);
+    mctx.arc(0, 0, Math.max(mw, mh), sweepAng - 0.35, sweepAng);
+    mctx.closePath();
+    mctx.fill();
+    mctx.restore();
 
     mctx.fillStyle = '#38bdf8';
     drones.forEach((d) => {
@@ -1575,60 +1779,10 @@
     mctx.fillStyle = '#fde047';
     mctx.strokeStyle = '#020617';
     mctx.lineWidth = 1;
-    mctx.beginPath(); mctx.arc(mw * 0.5, mh * 0.5, 3, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    mctx.beginPath(); mctx.arc(mw * 0.5, mh * 0.5, 3.2, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
 
     const coords = document.getElementById('minimapCoords');
     if (coords) coords.textContent = `${pCol * 2}ft E · ${currentDepthM() * 2}ft Deep`;
-  }
-
-  function drawHelicalAuger(x, y, length, halfW, phase, accentColor) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(0, -halfW); ctx.lineTo(length, 0); ctx.lineTo(0, halfW); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = accentColor; ctx.lineWidth = 1.8;
-    for (let i = 0; i < 4; i++) {
-      const t = ((i / 4) + (phase % 1)) % 1;
-      const gx = t * length * 0.88, gh = halfW * (1 - t * 0.88);
-      ctx.beginPath(); ctx.moveTo(gx, -gh); ctx.lineTo(gx + 3.5, gh); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawHeavyDigger(p) {
-    const tier = getRigTier();
-    const scale = 1 + Math.min(4, tier.tier) * 0.2;
-    const phase = (p.drillAngle * 0.22) % 1;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.facingY, p.facingX)); ctx.scale(scale, scale);
-
-    [-15.5, 9.5].forEach((ty) => {
-      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(-16, ty, 26, 6, 2); ctx.fill();
-      ctx.fillStyle = '#334155';
-      for (let i = 0; i < 6; i++) ctx.fillRect(-15 + ((i * 4.5 + p.treadOffset) % 24), ty + 1, 2.2, 4);
-    });
-    if (tier.tier === 0) drawHelicalAuger(11, 0, 20, 9.5, phase, '#475569');
-    else if (tier.tier === 1) { drawHelicalAuger(11, -6.5, 19, 6.2, phase, tier.accent); drawHelicalAuger(11, 6.5, 19, 6.2, 1 - phase, tier.accent); }
-    else { drawHelicalAuger(10, -10.5, 17, 5, 1 - phase, tier.accent); drawHelicalAuger(12, 0, 23, 8.2, phase, tier.accent); drawHelicalAuger(10, 10.5, 17, 5, 1 - phase, tier.accent); }
-
-    ctx.fillStyle = tier.color; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(-15, -11, 27, 22, 5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = tier.accent; ctx.beginPath(); ctx.arc(-1, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawMob(m) {
-    ctx.save(); ctx.translate(m.x, m.y);
-    const bob = Math.sin(m.pulse) * 2.5;
-    const r = m.isBrute ? 14 : 11;
-    ctx.fillStyle = m.hitFlash > 0 ? '#ffffff' : m.color;
-    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, bob, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = m.eye;
-    ctx.beginPath(); ctx.arc(-4, -2 + bob, 2.3, 0, Math.PI * 2); ctx.arc(4, -2 + bob, 2.3, 0, Math.PI * 2); ctx.fill();
-    if (m.hp < m.maxHp) {
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(-12, -r - 7 + bob, 24, 3.5);
-      ctx.fillStyle = '#fb7185'; ctx.fillRect(-11, -r - 6.5 + bob, 22 * Math.max(0, m.hp / m.maxHp), 2.5);
-    }
-    ctx.restore();
   }
 
   function drawCavernBoss(b) {
@@ -1743,7 +1897,7 @@
       }
     }
 
-    mobs.forEach(drawMob);
+    mobs.forEach((m) => drawAnimatedCrawler(ctx, m));
     bosses.forEach(drawCavernBoss);
 
     drones.forEach((d) => {
@@ -1752,12 +1906,7 @@
         ctx.lineWidth = 2 + botScale * 1.1;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.laserTo.x, d.laserTo.y); ctx.stroke();
       }
-      const br = 7 * botScale;
-      ctx.fillStyle = state.player.empTimer > 0 ? '#475569' : '#38bdf8';
-      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(d.x, d.y, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = state.player.empTimer > 0 ? '#94a3b8' : '#fde047';
-      ctx.beginPath(); ctx.arc(d.x, d.y, br * 0.38, 0, Math.PI * 2); ctx.fill();
+      drawAnimatedDrone(ctx, d, botScale, state.player.empTimer > 0);
     });
 
     laserBeams.forEach((b) => {
@@ -1771,7 +1920,10 @@
       ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     });
 
-    drawHeavyDigger(state.player);
+    drawAnimatedDigger(ctx, state.player, getRigTier(), {
+      hasMini: getDraftStatTotal('turretMinigun') > 0,
+      hasLaser: getDraftStatTotal('turretLaser') > 0
+    });
 
     particles.forEach((pt) => {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1825,7 +1977,7 @@
     const g = document.getElementById('radialTreeTransform');
     let svgHtml = '';
     [150, 270, 400, 525, 640, 715].forEach((r) => {
-      svgHtml += `<circle cx="0" cy="0" r="${r}" fill="none" stroke="rgba(148,163,184,0.11)" stroke-width="1.5" stroke-dasharray="6 8" />`;
+      svgHtml += `<circle cx="0" cy="0" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="1.5" stroke-dasharray="4 10" />`;
     });
     nodes.forEach((n) => {
       const owned = skLvl(n.id) > 0;
@@ -1833,7 +1985,7 @@
         const p = nodes.find((x) => x.id === rid);
         if (!p) return;
         const active = owned && skLvl(p.id) > 0, canSee = skLvl(p.id) > 0;
-        svgHtml += `<line x1="${p.x}" y1="${p.y}" x2="${n.x}" y2="${n.y}" stroke="${active ? n.color : canSee ? 'rgba(251,191,36,0.55)' : 'rgba(51,65,85,0.75)'}" stroke-width="${active ? 5 : 3}" />`;
+        svgHtml += `<line x1="${p.x}" y1="${p.y}" x2="${n.x}" y2="${n.y}" stroke="${active ? n.color : canSee ? 'rgba(251,191,36,0.65)' : 'rgba(71,85,105,0.55)'}" stroke-width="${active ? 4.5 : 2.5}" />`;
       });
     });
     nodes.forEach((n) => {
@@ -1845,13 +1997,18 @@
       const r = isHub ? 42 : 30;
       svgHtml += `
         <g class="radial-node" data-rid="${n.id}" style="cursor:pointer;">
-          <circle cx="${n.x}" cy="${n.y}" r="${r + (selected ? 5 : 0)}" fill="${maxed ? n.color : lvl > 0 ? '#1e293b' : reqMet ? '#0f172a' : '#020617'}" stroke="${selected ? '#ffffff' : maxed || lvl > 0 ? n.color : reqMet ? '#fbbf24' : '#334155'}" stroke-width="${selected ? 4 : 3}" />
+          <circle cx="${n.x}" cy="${n.y}" r="${r + (selected ? 8 : 3)}" fill="none" stroke="${selected ? '#ffffff' : maxed || lvl > 0 ? n.color : 'transparent'}" stroke-opacity="0.35" stroke-width="2" />
+          <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${maxed ? n.color : lvl > 0 ? '#1e293b' : reqMet ? '#0f172a' : '#020617'}" stroke="${selected ? '#ffffff' : maxed || lvl > 0 ? n.color : reqMet ? '#fbbf24' : '#334155'}" stroke-width="${selected ? 4 : 2.5}" />
           <text x="${n.x}" y="${n.y + 6}" text-anchor="middle" font-size="${isHub ? 24 : 18}">${n.icon}</text>
           <text x="${n.x}" y="${n.y + r + 15}" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700" font-family="Chakra Petch, sans-serif">${n.name}</text>
           <text x="${n.x}" y="${n.y + r + 28}" text-anchor="middle" fill="${maxed ? '#4ade80' : '#f0abfc'}" font-size="10" font-family="JetBrains Mono, monospace">${isHub ? 'HUB' : `${lvl}/${n.maxLvl} · ✦${maxed ? 'MAX' : cost}`}</text>
         </g>`;
     });
     g.innerHTML = svgHtml;
+    const overview = document.getElementById('treeOverviewSvg');
+    if (overview) {
+      overview.innerHTML = nodes.map((n) => `<circle cx="${n.x}" cy="${n.y}" r="${selectedSkillId === n.id ? 60 : 38}" fill="${skLvl(n.id) > 0 ? n.color : '#334155'}" />`).join('');
+    }
     applyTreeTransform();
     g.querySelectorAll('.radial-node').forEach((el) => el.addEventListener('click', (e) => {
       e.stopPropagation(); selectedSkillId = el.getAttribute('data-rid'); renderRadialTree();
@@ -2023,14 +2180,53 @@
     const alertVal = ore ? (m.alerts[ore.id] ?? 1.35) : 1.35;
 
     const vaultUsed = getVaultUsed();
-    const vaultCap = getVaultCapacity();
+    const vaultCap = effVaultCap();
     const vaultVal = getVaultTotalValue();
     const cargoUsed = getCargoUsed();
-    const cargoVal = getTotalCargoValue();
+    const cargoVal = Math.round(getTotalCargoValue() * (1 + getDraftStatTotal('oreValPct') / 100));
     const vaultRows = Object.entries(state.vault || {}).filter(([, c]) => c > 0);
 
+    if (vaultRows.length > 0 && (!selectedVaultKey || !state.vault[selectedVaultKey])) {
+      selectedVaultKey = vaultRows[0][0];
+    }
+
+    let inspectorHtml = '<div class="text-[11px] text-slate-500 italic text-center py-3">Click an item in your Vault to inspect stats &amp; profit.</div>';
+    if (selectedVaultKey && state.vault[selectedVaultKey] > 0) {
+      const [worldId, kind, id] = selectedVaultKey.split(':');
+      const qty = state.vault[selectedVaultKey];
+      const info = getItemInfo(selectedVaultKey);
+      const originWorld = WORLDS.find((xw) => xw.id === worldId)?.name || worldId;
+      const liveMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
+      const livePct = Math.round((liveMult - 1) * 100);
+      const baseStack = Math.round(info.baseVal * qty * effValueMult());
+      const liveUnit = Math.round(info.baseVal * effValueMult() * liveMult);
+      const liveStack = liveUnit * qty;
+      const profit = liveStack - baseStack;
+      inspectorHtml = `
+        <div class="bg-slate-950 border border-indigo-500/40 rounded-xl p-3 space-y-2 text-[11px]">
+          <div class="flex items-center justify-between">
+            <div class="font-display font-bold text-sm text-slate-100">${info.icon} ${info.name}</div>
+            <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 font-mono-num text-[10px]">${kind.toUpperCase()}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 font-mono-num text-[10px]">
+            <div><span class="text-slate-400">Held:</span> <strong class="text-amber-300">x${qty}</strong></div>
+            <div><span class="text-slate-400">Origin:</span> <strong class="text-sky-300">${originWorld}</strong></div>
+            <div><span class="text-slate-400">Base Val:</span> <strong class="text-slate-200">$${info.baseVal}/ea</strong></div>
+            <div><span class="text-slate-400">Market:</span> <strong class="${livePct >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${liveMult.toFixed(2)}x (${livePct >= 0 ? `+${livePct}%` : `${livePct}%`})</strong></div>
+            <div><span class="text-slate-400">Stack Val:</span> <strong class="text-emerald-300">$${liveStack.toLocaleString()}</strong></div>
+            <div><span class="text-slate-400">vs Base:</span> <strong class="${profit >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${profit >= 0 ? `+$${profit.toLocaleString()}` : `-$${Math.abs(profit).toLocaleString()}`}</strong></div>
+          </div>
+          <div class="flex gap-1.5 pt-1">
+            <button data-vsell="${selectedVaultKey}" data-vamt="1" class="vsell-btn game-btn flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono-num text-[10px] font-bold">Sell 1</button>
+            <button data-vsell="${selectedVaultKey}" data-vamt="10" class="vsell-btn game-btn flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono-num text-[10px] font-bold">Sell 10</button>
+            <button data-vsell="${selectedVaultKey}" data-vamt="all" class="vsell-btn game-btn flex-1 py-1 rounded-lg bg-emerald-600 text-white font-mono-num text-[10px] font-bold">Sell All</button>
+          </div>
+          ${kind === 'ore' ? `<button id="btnVaultViewChart" data-oreid="${id}" class="game-btn w-full py-1.5 rounded-lg bg-sky-600/25 border border-sky-400/50 text-sky-200 font-display font-bold text-[10px]">📈 View Chart &amp; Set Alert</button>` : ''}
+        </div>
+      `;
+    }
+
     el.innerHTML = `
-      <!-- TICKER PREVIEW + ALERT STATUS BAR -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
         <div class="flex items-center gap-2">
           <span class="text-[10px] uppercase font-display font-bold text-slate-400">Ticker Preview:</span>
@@ -2062,10 +2258,7 @@
 
           <div class="flex gap-1.5 overflow-x-auto custom-scroll pb-1">
             ${ALL_ORE_DEFS.map((o) => {
-              const known = isOreDiscovered(o.id);
-              if (!known) {
-                return `<div class="shrink-0 px-2.5 py-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 text-[10px] font-mono-num text-slate-600">???</div>`;
-              }
+              if (!isOreDiscovered(o.id)) return `<div class="shrink-0 px-2.5 py-1.5 rounded-xl border border-slate-800/70 bg-slate-950/60 text-[10px] font-mono-num text-slate-600">???</div>`;
               const om = getOreMarketMult(o.id);
               const op = Math.round((om - 1) * 100);
               const act = ore && o.id === ore.id;
@@ -2088,26 +2281,22 @@
             </div>
 
             <div class="grid grid-cols-2 gap-2">
-              <button id="btnMarketStashCargo" ${cargoUsed > 0 && vaultUsed < vaultCap ? '' : 'disabled'} class="game-btn bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-[11px] font-display font-bold">📥 Stash Cargo (${cargoUsed})</button>
-              <button id="btnMarketSellCargo" ${cargoVal > 0 ? '' : 'disabled'} class="game-btn bg-emerald-700 hover:bg-emerald-600 text-white py-2 rounded-xl text-[11px] font-display font-bold">💵 Sell Cargo (+$${cargoVal.toLocaleString()})</button>
+              <button id="btnMarketStashCargo" ${cargoUsed > 0 && vaultUsed < vaultCap ? '' : 'disabled'} class="game-btn bg-indigo-600 hover:bg-indigo-500 text-white py-1.5 rounded-xl text-[10px] font-display font-bold">📥 Stash Cargo (${cargoUsed})</button>
+              <button id="btnMarketSellCargo" ${cargoVal > 0 ? '' : 'disabled'} class="game-btn bg-emerald-700 hover:bg-emerald-600 text-white py-1.5 rounded-xl text-[10px] font-display font-bold">💵 Sell (+$${cargoVal.toLocaleString()})</button>
             </div>
 
-            <div class="max-h-44 overflow-y-auto custom-scroll space-y-1.5 pr-1">
+            <div class="max-h-36 overflow-y-auto custom-scroll grid grid-cols-2 gap-1.5 pr-1">
               ${vaultRows.length > 0 ? vaultRows.map(([key, cnt]) => {
-                const [, kind, id] = key.split(':');
                 const info = getItemInfo(key);
-                const itemMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
-                const valEach = Math.round(info.baseVal * getValueMult() * itemMult);
-                return `<div class="bg-slate-950 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2 text-[11px]">
-                  <div><div class="font-bold text-slate-100">${info.icon} ${info.name} <span class="text-indigo-300 font-mono-num">x${cnt}</span></div><div class="text-[10px] font-mono-num text-emerald-300">$${valEach.toLocaleString()} ea (${itemMult.toFixed(2)}x)</div></div>
-                  <div class="flex gap-1">
-                    <button data-vsell="${key}" data-vamt="1" class="vsell-btn game-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono-num text-[10px]">1</button>
-                    <button data-vsell="${key}" data-vamt="10" class="vsell-btn game-btn px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono-num text-[10px]">10</button>
-                    <button data-vsell="${key}" data-vamt="all" class="vsell-btn game-btn px-2 py-1 rounded bg-emerald-600 text-white font-mono-num text-[10px]">ALL</button>
-                  </div>
-                </div>`;
-              }).join('') : '<div class="text-xs text-slate-500 italic text-center py-4">Vault is empty. Stash ores to hold for market spikes!</div>'}
+                const act = key === selectedVaultKey;
+                return `<button data-vpick="${key}" class="vpick-btn game-btn text-left p-2 rounded-xl border text-[11px] ${act ? 'bg-indigo-500/20 border-indigo-400 text-indigo-100' : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'}">
+                  <div class="font-bold truncate">${info.icon} ${info.name}</div>
+                  <div class="text-[10px] font-mono-num text-amber-300">x${cnt}</div>
+                </button>`;
+              }).join('') : '<div class="col-span-2 text-xs text-slate-500 italic text-center py-4">Vault empty. Stash ores to hold for spikes!</div>'}
             </div>
+
+            ${inspectorHtml}
           </div>
 
           <button id="btnSellAllVault" ${vaultVal > 0 ? '' : 'disabled'} class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-display font-bold text-xs">💰 SELL ALL VAULT (+$${vaultVal.toLocaleString()})</button>
@@ -2121,6 +2310,15 @@
       selectedMarketOreId = b.getAttribute('data-orepick');
       renderMarketTab();
     }));
+    el.querySelectorAll('.vpick-btn').forEach((b) => b.addEventListener('click', () => {
+      selectedVaultKey = b.getAttribute('data-vpick');
+      renderMarketTab();
+    }));
+    document.getElementById('btnVaultViewChart')?.addEventListener('click', (e) => {
+      selectedMarketOreId = e.currentTarget.getAttribute('data-oreid');
+      renderMarketTab();
+      document.getElementById('marketAlertInput')?.focus();
+    });
     if (ore) {
       document.getElementById('marketAlertInput')?.addEventListener('change', (e) => {
         const v = Math.max(0.5, Math.min(2.5, Number(e.target.value) || 1.35));
@@ -2154,9 +2352,9 @@
       const [, kind, id] = key.split(':');
       const info = getItemInfo(key);
       const mMult = kind === 'ore' ? getOreMarketMult(id) : 1.0;
-      const earned = Math.round(info.baseVal * take * getValueMult() * mMult);
+      const earned = Math.round(info.baseVal * take * effValueMult() * mMult);
       state.vault[key] -= take;
-      if (state.vault[key] <= 0) delete state.vault[key];
+      if (state.vault[key] <= 0) { delete state.vault[key]; if (selectedVaultKey === key) selectedVaultKey = null; }
       state.cash += earned;
       sound.playSell();
       showToast(`Sold ${take}x ${info.name} for +$${earned.toLocaleString()}!`);
@@ -2175,11 +2373,11 @@
     document.getElementById('hudRebirthTag').textContent = state.rebirthCount > 0 ? `RB${state.rebirthCount}` : '';
     document.getElementById('hudRigSize').textContent = `${tier.footprint}×${tier.footprint} · ${tier.dmgMult}x DMG`;
     document.getElementById('hudCash').textContent = state.cash.toLocaleString();
-    document.getElementById('hudCargoVal').textContent = `${getCargoUsed()}/${getCargoCapacity()}`;
-    document.getElementById('hudCargoBar').style.width = `${Math.min(100, (getCargoUsed() / Math.max(1, getCargoCapacity())) * 100)}%`;
+    document.getElementById('hudCargoVal').textContent = `${getCargoUsed()}/${effCargoCap()}`;
+    renderSegBar('hudCargoSegs', (getCargoUsed() / Math.max(1, effCargoCap())) * 100, 'cargo-on');
     document.getElementById('hudMapSeed').textContent = state.mapSeed;
 
-    document.getElementById('menuStatDmg').textContent = getDrillDamage(dM).toLocaleString();
+    document.getElementById('menuStatDmg').textContent = effDrillDamage(dM).toLocaleString();
     document.getElementById('menuStatBossScale').textContent = `${getBossHpScale()}x`;
     document.getElementById('menuStatRebirthMult').textContent = `${getRebirthMoneyMult()}x`;
     document.getElementById('menuStatRebirthCost').textContent = `${getRebirthCostFactor()}x`;
@@ -2187,22 +2385,22 @@
     document.getElementById('menuStatMobs').textContent = (state.stats.mobsKilled || 0).toLocaleString();
 
     const cUsed = getCargoUsed();
-    const sellVal = getTotalCargoValue();
+    const sellVal = Math.round(getTotalCargoValue() * (1 + getDraftStatTotal('oreValPct') / 100));
     document.getElementById('btnSellNow').disabled = sellVal <= 0;
     document.getElementById('sellValuePreview').textContent = `+$${sellVal.toLocaleString()}`;
     const btnStash = document.getElementById('btnStashNow');
     if (btnStash) {
-      btnStash.disabled = cUsed <= 0 || getVaultUsed() >= getVaultCapacity();
-      document.getElementById('stashCountPreview').textContent = `${getVaultUsed()}/${getVaultCapacity()}`;
+      btnStash.disabled = cUsed <= 0 || getVaultUsed() >= effVaultCap();
+      document.getElementById('stashCountPreview').textContent = `${getVaultUsed()}/${effVaultCap()}`;
     }
 
     const cargoEntries = Object.entries(state.cargo).filter(([, c]) => c > 0);
     document.getElementById('cargoSlots').innerHTML = cargoEntries.length > 0
       ? cargoEntries.map(([k, c]) => {
           const info = getItemInfo(k);
-          return `<div class="shrink-0 bg-slate-800 border border-amber-400/35 rounded-lg px-2 py-0.5 text-[11px] font-mono-num text-amber-100">${info.icon} <strong>${c}</strong> <span class="text-[9px] text-slate-400">${info.name.split(' ')[0]}</span></div>`;
+          return `<div class="shrink-0 bg-slate-800 border border-amber-400/35 rounded-lg px-2 py-0.5 text-[10px] font-mono-num text-amber-100">${info.icon} <strong>${c}</strong> <span class="text-[9px] text-slate-400">${info.name.split(' ')[0]}</span></div>`;
         }).join('')
-      : '<span class="text-[11px] text-slate-400 italic px-1">Cargo Empty</span>';
+      : '<span class="text-[10px] text-slate-400 italic px-1">Empty</span>';
 
     document.getElementById('conveyorLabel').textContent = state.conveyorEnabled && getDroneStat('conveyorLvl') > 0 ? 'ON' : 'OFF';
     updateMarketTickerPill();
@@ -2417,7 +2615,7 @@
     el.innerHTML = `
       <div class="rig-card bg-gradient-to-br from-fuchsia-950/80 to-slate-900 border border-fuchsia-400/50 rounded-2xl p-4 space-y-2.5">
         <div class="flex justify-between font-display font-bold"><span class="text-fuchsia-300">✦ CORE RESET</span><span class="font-mono-num text-xs text-amber-300">Prestige #${state.prestigeCount}</span></div>
-        <p class="text-[11px] text-slate-300">Resets cash, depth, standard upgrades &amp; <strong>bot levels</strong>. Unlocks <strong class="text-amber-300">${nextTier.name} (${nextTier.dmgMult}x DMG)</strong>${nextWorld ? ` &amp; warps to <strong class="text-sky-300">${nextWorld.icon} ${nextWorld.name}</strong>` : ''}.</p>
+        <p class="text-[11px] text-slate-300">Resets cash, depth, standard upgrades &amp; <strong>bot levels</strong>. <strong>Keeps permanent wave buffs &amp; turrets!</strong> Unlocks <strong class="text-amber-300">${nextTier.name} (${nextTier.dmgMult}x DMG)</strong>${nextWorld ? ` &amp; warps to <strong class="text-sky-300">${nextWorld.icon} ${nextWorld.name}</strong>` : ''}.</p>
         <div class="flex justify-between text-[11px] font-mono-num"><span class="text-slate-400">Target Depth</span><span class="text-sky-300">${maxD}m / ${w.targetDepth}m</span></div>
         <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-400 to-fuchsia-500" style="width:${Math.min(100, (maxD / w.targetDepth) * 100)}%"></div></div>
         <button id="btnDoPrestige" ${gain > 0 ? '' : 'disabled'} class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-display font-bold text-xs">${gain > 0 ? `PRESTIGE (+${gain}✦) &amp; WARP` : `REACH ${w.targetDepth}M FIRST`}</button>
@@ -2500,6 +2698,8 @@
         ...f, ...parsed,
         graphics: { ...f.graphics, ...(parsed.graphics || {}) },
         keybinds: { ...f.keybinds, ...(parsed.keybinds || {}) },
+        permBuffs: { ...f.permBuffs, ...(parsed.permBuffs || {}) },
+        tempBuffs: Array.isArray(parsed.tempBuffs) ? parsed.tempBuffs : [],
         market: {
           ...baseM,
           ...(parsed.market || {}),
@@ -2607,6 +2807,26 @@
       switchTab('market');
     });
 
+    document.getElementById('btnDraftReroll')?.addEventListener('click', () => {
+      if (state.cores < 2) { showToast('Need 2 ✦ Shards to re-roll!'); return; }
+      state.cores -= 2;
+      const pool = [...DRAFT_CARD_POOL].sort(() => Math.random() - 0.5);
+      currentDraftChoices = pool.slice(0, 3).map(rollDraftCard);
+      sound.playUpgrade();
+      renderDraftCards();
+      updateHUD();
+    });
+    document.getElementById('btnDraftSkip')?.addEventListener('click', () => {
+      const skipCash = Math.round(250 * effValueMult() * (1 + state.waveNumber * 0.25));
+      state.cash += skipCash;
+      state.waveNumber += 1;
+      waveTimer = 90.0;
+      document.getElementById('waveDraftModal').classList.add('hidden');
+      sound.playSell();
+      showToast(`Skipped draft for +$${skipCash.toLocaleString()}!`);
+      updateHUD();
+    });
+
     document.querySelectorAll('.buy-amt-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.buyAmount = b.getAttribute('data-buy') || '1';
@@ -2696,10 +2916,14 @@
 
     document.getElementById('btnSaveNow').addEventListener('click', () => saveGame(false));
     function resetProfile() {
-      if (!confirm('Reset your entire profile and start from scratch? This wipes Cash, Prestiges, Rebirths, Shards, Relics, Skills, Vault, and your Ore Index.')) return;
+      if (!confirm('Reset your entire profile and start from scratch? This wipes Cash, Prestiges, Rebirths, Shards, Relics, Skills, Vault, Buffs, and your Ore Index.')) return;
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem('drill_last_seen_patch');
       state = createInitialState();
+      selectedVaultKey = null;
+      waveTimer = 90.0;
+      waveActive = false;
+      waveMobsRemainingToSpawn = 0;
       tiles.clear();
       exploredTiles.clear();
       bosses.length = 0;
@@ -2740,7 +2964,7 @@
 
   function runLoadingScreen() {
     const bar = document.getElementById('loadingBar'), status = document.getElementById('loadingStatus'), screen = document.getElementById('loadingScreen');
-    [[35, 'Loading 25 worlds & 5 eras...'], [65, 'Charging drill turbines...'], [92, 'Initializing ore stock exchange & vault...'], [100, 'Ready!']].forEach(([pct, msg], i) => {
+    [[35, 'Loading 25 worlds & 5 eras...'], [65, 'Charging drill turbines...'], [92, 'Initializing radar, vault & constellation...'], [100, 'Ready!']].forEach(([pct, msg], i) => {
       setTimeout(() => { bar.style.width = `${pct}%`; status.textContent = msg; }, (i + 1) * 220);
     });
     setTimeout(() => { screen.style.opacity = '0'; setTimeout(() => screen.classList.add('hidden'), 300); }, 1050);
